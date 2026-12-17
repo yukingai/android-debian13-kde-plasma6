@@ -93,10 +93,10 @@ EOF
 
 WPS 与 Office 文档强依赖 Windows 宋体、黑体、楷体、仿宋、微软雅黑以及 Wingdings / Symbol 公式符号字体。
 
-在已连接 USB ADB（`adb forward tcp:8022 tcp:8022`）的 Windows 电脑上，直接运行仓库提供的一键脚本 [`scripts/windows/push-winfonts.ps1`](../scripts/windows/push-winfonts.ps1)：
+在已连接 USB ADB（`adb forward tcp:8022 tcp:8022`）的 Windows 电脑上，直接运行仓库提供的一键脚本 [`scripts/windows/push_winfonts.py`](../scripts/windows/push_winfonts.py)：
 
-```powershell
-powershell -ExecutionPolicy Bypass -File .\scripts\windows\push-winfonts.ps1 -HostAddr 127.0.0.1 -Port 8022
+```bash
+python scripts/windows/push_winfonts.py --host 127.0.0.1 --port 8022
 ```
 
 脚本会自动从 `C:\Windows\Fonts\` 打包 30 个核心办公字体推送至容器 `/usr/local/share/fonts/winfonts/` 并重建 `fc-cache`。验证方式：

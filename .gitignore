@@ -11,5 +11,7 @@ macOS 配置 _ UniXNU_files/
 *askpass*
 *.log
 *.bak
+__pycache__/
+*.pyc
 .DS_Store
 Thumbs.db

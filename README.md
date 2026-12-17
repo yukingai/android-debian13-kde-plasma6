@@ -66,6 +66,6 @@ flowchart LR
 │   │   ├── setup-kde-plasma.sh        # 容器内初始化 KDE Plasma 6、中文、时区与稳定配置
 │   │   └── setup-sdcard-links.sh      # 配置 /sdcard 软链接与 KDE Dolphin 左侧书签
 │   └── windows/
-│       └── push-winfonts.ps1          # 从 Windows 提取 30 个办公字体一键推送到平板
+│       └── push_winfonts.py           # 从 Windows 提取 30 个办公字体一键推送到平板
 └── doc/                               # 早期参考资料与历史 Xfce 探索留档
 ```
