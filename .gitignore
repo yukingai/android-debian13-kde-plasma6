@@ -1,0 +1,15 @@
+# Local reference & large binaries (do not push to GitHub)
+macOS 配置 _ UniXNU.html
+macOS 配置 _ UniXNU_files/
+*.deb
+*.tar
+*.tar.gz
+*.zip
+*.apk
+
+# Temporary & credentials
+*askpass*
+*.log
+*.bak
+.DS_Store
+Thumbs.db

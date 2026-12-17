@@ -1,0 +1,113 @@
+# 2. Debian 13 容器与 VirGL GPU 加速
+
+本页说明如何安装 Debian 13（`trixie`）ARM64 容器、解决最小化镜像的 HTTPS 证书换源问题，以及直接启用并验证 Android GPU 硬件加速。
+
+## 1. 安装 Debian 13 容器
+
+在 Termux 中执行：
+
+```bash
+proot-distro install debian
+```
+
+> [!WARNING]
+> `proot-distro` 默认从 Docker Hub 拉取 `library/debian` 镜像（当前为 Debian 13 `trixie`）。若遇到 `Errno 110 Connection timed out`，请先配置代理环境变量（例如通过 `adb reverse` 借用电脑代理后执行 `export http_proxy=http://127.0.0.1:7897 https_proxy=http://127.0.0.1:7897`）再运行安装命令。
+
+安装完成后登录容器：
+
+```bash
+proot-distro login debian --shared-tmp
+```
+
+## 2. 换清华源与修复 HTTPS 证书（Debian 13 必做）
+
+Debian 13 最小化容器默认未安装 `ca-certificates`，直接写入 `https://` 软件源会导致 `apt update` 失败并报 `Unable to locate package`。**必须先通过 HTTP 源安装 `ca-certificates`**：
+
+```bash
+# 动态读取发行版代号（Debian 13 为 trixie）并写入清华 HTTP 源
+. /etc/os-release
+cat > /etc/apt/sources.list << EOF
+deb http://mirrors.tuna.tsinghua.edu.cn/debian/ ${VERSION_CODENAME} main contrib non-free non-free-firmware
+deb http://mirrors.tuna.tsinghua.edu.cn/debian/ ${VERSION_CODENAME}-updates main contrib non-free non-free-firmware
+deb http://mirrors.tuna.tsinghua.edu.cn/debian-security ${VERSION_CODENAME}-security main contrib non-free non-free-firmware
+EOF
+
+apt update && apt install -y ca-certificates
+```
+
+装完 `ca-certificates` 后，可按需把 `sources.list` 中的 `http://` 替换为 `https://` 并再次 `apt update`。
+
+## 3. 配置时区、中文环境与普通用户
+
+KDE Plasma、Chromium 和 Electron 应用均不建议直接以 `root` 运行。在容器内一次性完成时区同步（避免与物理机差 8 小时）、中文语言包和普通用户 `paduser` 的创建：
+
+```bash
+apt install -y tzdata locales sudo curl wget nano dbus-x11 x11-xserver-utils
+
+# 同步北京时间 (UTC+8)
+ln -sf /usr/share/zoneinfo/Asia/Shanghai /etc/localtime
+echo "Asia/Shanghai" > /etc/timezone
+
+# 启用 zh_CN.UTF-8
+sed -i 's/^# *zh_CN.UTF-8/zh_CN.UTF-8/' /etc/locale.gen
+locale-gen zh_CN.UTF-8
+
+# 创建普通用户 paduser 并授予免密 sudo
+useradd -m -s /bin/bash -G sudo paduser
+echo "paduser ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/paduser
+chmod 440 /etc/sudoers.d/paduser
+```
+
+## 4. 启用并验证 VirGL GPU 硬件加速
+
+本方案默认启用 Android 设备 GPU 加速，不走纯 CPU 软渲染（`llvmpipe`）。
+
+### 工作原理
+
+| 侧 | 组件 | 作用 |
+| :--- | :--- | :--- |
+| Termux 宿主 | `virglrenderer-android`（`virgl_test_server_android`） | 调用 Android 原生 GLES/Vulkan 驱动并在 `$TMPDIR/.virgl_test` 暴露 Unix Socket |
+| Debian 容器 | `libgl1-mesa-dri` + `GALLIUM_DRIVER=virpipe` | 通过 `--shared-tmp` 共享的 `/tmp/.virgl_test` 将 OpenGL 指令转发给宿主 GPU 执行 |
+
+> [!WARNING]
+> Termux 环境中不存在 `/tmp` 目录，所有宿主侧日志和套接字路径必须使用 `$TMPDIR`（实际路径为 `/data/data/com.termux/files/usr/tmp`），容器通过 `--shared-tmp` 将其映射为容器内的 `/tmp`。
+
+### 安装容器侧 Mesa 驱动与验证工具
+
+在 Debian 13 容器中执行：
+
+```bash
+apt install -y libgl1-mesa-dri mesa-utils
+```
+
+### 验证 GPU 加速生效
+
+在 Termux 宿主侧拉起 VirGL 服务与 Termux-X11（赋予套接字权限以便容器内普通用户访问）：
+
+```bash
+virgl_test_server_android > "$TMPDIR/virgl.log" 2>&1 &
+sleep 1
+chmod 777 "$TMPDIR/.virgl_test"
+termux-x11 :0 &
+sleep 2
+```
+
+在容器内以 `paduser` 运行 `eglinfo -B` 验证渲染器：
+
+```bash
+proot-distro login debian --user paduser --shared-tmp -- env DISPLAY=:0 GALLIUM_DRIVER=virpipe MESA_GL_VERSION_OVERRIDE=4.3COMPAT eglinfo -B
+```
+
+看到如下输出即说明硬件 GPU 加速已跑通（以小米平板 5 Pro Adreno 650 为例）：
+
+```text
+OpenGL compatibility profile renderer: virgl (Adreno (TM) 650)
+OpenGL compatibility profile version string: 4.3 (Compatibility Profile) Mesa ...
+OpenGL ES profile renderer: virgl (Adreno (TM) 650)
+OpenGL ES profile version string: OpenGL ES 3.2 Mesa ...
+```
+
+> [!NOTE]
+> 在 Termux-X11 + `virpipe` 下，`glxinfo -B` 可能因 GLX `X_GetImage` 返回 `BadMatch` 报错，属正常现象；应使用 **`eglinfo -B`** 验收渲染器。
+
+下一步：[03. 构建 KDE Plasma 6 桌面](./03-kde-plasma.md)
