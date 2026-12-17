@@ -23,8 +23,14 @@ proot-distro login debian --shared-tmp
 
 Debian 13 最小化容器默认未安装 `ca-certificates`，直接写入 `https://` 软件源会导致 `apt update` 失败并报 `Unable to locate package`。**必须先通过 HTTP 源安装 `ca-certificates`**：
 
+> [!IMPORTANT]
+> **Debian 13（`trixie`）默认自带 DEB822 格式的新式源文件 `/etc/apt/sources.list.d/debian.sources`**（指向海外 `deb.debian.org`）。换源前必须先 `rm -f /etc/apt/sources.list.d/debian.sources`，否则即使改写 `/etc/apt/sources.list`，apt 仍会同时读取该 DEB822 文件走海外默认源，拖慢下载甚至覆盖你的换源效果。
+
 ```bash
-# 动态读取发行版代号（Debian 13 为 trixie）并写入清华 HTTP 源
+# 1) 先删除 DEB822 格式默认源文件，避免仍走海外源
+rm -f /etc/apt/sources.list.d/debian.sources
+
+# 2) 动态读取发行版代号（Debian 13 为 trixie）并写入清华 HTTP 源
 . /etc/os-release
 cat > /etc/apt/sources.list << EOF
 deb http://mirrors.tuna.tsinghua.edu.cn/debian/ ${VERSION_CODENAME} main contrib non-free non-free-firmware
@@ -109,5 +115,15 @@ OpenGL ES profile version string: OpenGL ES 3.2 Mesa ...
 
 > [!NOTE]
 > 在 Termux-X11 + `virpipe` 下，`glxinfo -B` 可能因 GLX `X_GetImage` 返回 `BadMatch` 报错，属正常现象；应使用 **`eglinfo -B`** 验收渲染器。
+
+### 实测性能基线（双设备）
+
+| 设备 / GPU | 验收结果 | 性能 |
+| :--- | :--- | :--- |
+| Xiaomi Pad 5 Pro / Adreno 650 | `virgl (Adreno (TM) 650)` / OpenGL 4.3 / GLES 3.2 | 桌面流畅，应用渲染正常 |
+| Redmi K70 / Adreno 740 | `virgl (Adreno (TM) 740)` / OpenGL 4.3 / GLES 3.2 | `glmark2-es2`（800×600）实测 Score 124：`build 117 FPS` / `texture 156 FPS` / `shading 93 FPS` / `jellyfish 135 FPS` |
+
+> [!TIP]
+> 可在容器内安装基准工具跑分验收：`apt install -y glmark2-es2` 后执行 `glmark2-es2 --size 800x600`。Redmi K70（Adreno 740）实测较纯 CPU 软渲染（`llvmpipe`）提升 **5～8 倍**，GPU 加速收益显著。
 
 下一步：[03. 构建 KDE Plasma 6 桌面](./03-kde-plasma.md)

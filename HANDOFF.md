@@ -8,8 +8,10 @@
 ## 1. 移交背景与仓库速览
 
 - **本地 Git 仓库**：`D:\agent-workspace\2026\12\16`（`main` 分支，待推送 GitHub；后台 CLI 子任务禁止执行 `git commit/push/reset`，由主控复核后按用户要求提交）。
-- **参考基线设备（已验证）**：Xiaomi Pad 5 Pro（`M2105K81AC`，board `kona`）/ Snapdragon 870 / Adreno 650 / HyperOS 1.0（`V816`，Android 13，免 Root）。
-- **已验证结果**：Debian 13 `trixie` (aarch64) + KDE Plasma 6.3.6 (`startplasma-x11` + `kwin_x11` + BreezeDark) + VirGL (`virgl (Adreno (TM) 650)` / OpenGL 4.3 / GLES 3.2) + xrdp/x11vnc（Windows `mstsc` 直连）。
+- **参考基线设备（双设备已验证）**：
+  - Xiaomi Pad 5 Pro（`M2105K81AC`，board `kona`）/ Snapdragon 870 / Adreno 650 / HyperOS 1.0（`V816`，Android 13，免 Root）；
+  - Redmi K70（`23113RKC6C`）/ Snapdragon 8 Gen 2 / **Adreno 740** / HyperOS（**Android 14**，免 Root），`glmark2-es2` 实测 93～156 FPS。
+- **已验证结果**：Debian 13 `trixie` (aarch64) + KDE Plasma 6.3.6 (`startplasma-x11` + `kwin_x11` + BreezeDark) + VirGL（Adreno 650 / Adreno 740 均为 `virgl` / OpenGL 4.3 / GLES 3.2）+ xrdp/x11vnc（Windows `mstsc` 直连）。
 
 ### 文件索引
 
@@ -26,10 +28,25 @@
 | `scripts/termux/stop-linux.sh` | 一键停止容器与后台渲染服务 |
 | `scripts/termux/start-rdp.sh` | 一键启动 x11vnc :5900 + xrdp :3389 共享 :0 |
 | `scripts/termux/stop-rdp.sh` | 一键停止远程桌面服务 |
+| `scripts/termux/setup-shortcuts.sh` | 创建 `Termux:Widget` 桌面一键中文启停快捷图标（启动/关闭 KDE 桌面、开启/关闭 RDP 远程） |
 | `scripts/debian/setup-kde-plasma.sh` | 容器内初始化 KDE Plasma 6、中文、时区与稳定配置 |
 | `scripts/debian/setup-sdcard-links.sh` | `/sdcard` 软链接 + Dolphin 左侧书签 |
+| `scripts/debian/setup-fcitx5.sh` | 容器内一键部署 Fcitx5 + 智能拼音中文输入法（docs/03） |
+| `scripts/debian/setup-taskview.sh` | 部署 rofi 暗黑窗口总览 + `qdbus6` 一键新建虚拟桌面（类 Win11 任务视图，docs/03） |
+| `scripts/debian/set-kde-clipboard` | KDE Klipper 剪贴板同步辅助 |
 | `scripts/windows/push_winfonts.py` | 从 Windows `C:\Windows\Fonts\` 提取 30 个办公字体推送到平板 |
-| `doc/` | 早期参考与历史 Xfce 探索留档（勿采信为主线） |
+| `scripts/windows/watch_clipboard.py` | 监听 Windows 剪贴板变化并推送（跨端剪贴板同步） |
+| `scripts/windows/sync_clipboard.ps1` | Windows 剪贴板同步 PowerShell 辅助脚本 |
+
+### Android 14 设备要点（Redmi K70 实测补充）
+
+- **幽灵进程限制放宽（防 `Signal 9` 强杀）**：Android 12+ 系统对后台进程数限制更激进，必须先在 ADB 下执行（详见 docs/01）：
+  ```sh
+  adb shell device_config put activity_manager max_phantom_processes 2147483647
+  adb shell settings put global settings_enable_monitor_phantom_procs false
+  ```
+  否则 KDE 桌面与 VirGL 后台进程会在切后台后被系统强杀（`Signal 9`）。
+- **`Termux:Widget` 一键快捷图标**：从 F-Droid 安装与 Termux **同签名**的 `Termux:Widget`，执行 `bash scripts/termux/setup-shortcuts.sh` 在 `~/.shortcuts/` 生成「启动KDE桌面 / 关闭KDE桌面 / 开启RDP远程 / 关闭RDP远程」中文图标；HyperOS 必须为 Termux:Widget 开启「后台弹出界面」+「显示在其他应用的上层 / 悬浮窗」两项权限，否则点击图标无响应。
 
 ---
 
@@ -59,7 +76,7 @@ adb devices -l                                    # 确认设备已授权（devi
 adb shell getprop ro.product.model                # 型号（对照基线 M2105K81AC）
 adb shell getprop ro.board.platform               # SoC 平台（基线 kona / SM8250）
 adb shell getprop ro.hardware                     # HAL（含 GPU 线索，如 qcom → Adreno 系）
-adb shell getprop ro.build.version.release        # Android 版本（基线 13）
+adb shell getprop ro.build.version.release        # Android 版本（基线 13 / K70 为 14）
 adb shell getprop ro.build.version.incremental    # ROM 版本（基线 V816 / HyperOS 1.0）
 adb shell cat /proc/meminfo | head -n1            # 内存总量（Plasma 6 建议 ≥ 5.5 GiB，低于 4 GiB 谨慎）
 adb shell getprop ro.hardware.egl                 # EGL 驱动名：Adreno / mali

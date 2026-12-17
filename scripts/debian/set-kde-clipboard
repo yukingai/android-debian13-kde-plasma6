@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+
+# Deploy to container /usr/local/bin/set-kde-clipboard (root-owned, chmod +x).
+# Reads UTF-8 text from stdin and pushes it into the running KDE Klipper
+# clipboard, so the Windows-side watch_clipboard.py can sync the PC clipboard
+# into the Android KDE desktop session.
+
+TEXT="$(cat)"
+
+DBUS_ADDR=$(tr '\0' '\n' < "/proc/$(pgrep -x plasmashell | head -n1)/environ" 2>/dev/null | grep '^DBUS_SESSION_BUS_ADDRESS=' | cut -d= -f2- || true)
+
+if [ -n "${DBUS_ADDR:-}" ]; then
+    DBUS_SESSION_BUS_ADDRESS="$DBUS_ADDR" qdbus6 org.kde.klipper /klipper org.kde.klipper.klipper.setClipboardContents "$TEXT"
+else
+    qdbus6 org.kde.klipper /klipper org.kde.klipper.klipper.setClipboardContents "$TEXT"
+fi

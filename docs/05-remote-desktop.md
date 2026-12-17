@@ -40,6 +40,21 @@ password=ask
 
 确认 `[Globals]` 中 `security_layer=negotiate` 与 `crypt_level=high` 以兼容 Windows 11 `mstsc`。
 
+### 1.1 `x11vnc` 关键参数：`-noshm -xrandr resize` + 中文 locale
+
+Termux-X11 的 `:0` 显示会随横竖屏切换与分辨率变化而重建，`x11vnc` 默认走 `MIT-SHM` 共享内存抓屏，在 X 服务端重置瞬间必然触发 `BadMatch` 崩溃（RDP 端表现为 `VNC error - problem connecting`）。启动脚本必须满足两点：
+
+```bash
+# ① 固定 UTF-8 中文 locale，避免 X 客户端属性编码不一致引发额外 BadMatch
+export LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8
+
+# ② -noshm 改走普通 XGetImage 抓屏（免疫 MIT-SHM BadMatch），-xrandr resize 跟随分辨率变化
+x11vnc -display :0 -rfbport 5900 -localhost -noshm -xrandr resize \
+  -rfbauth ~/.vnc/passwd -forever -shared
+```
+
+`-noshm` 抓屏路径不依赖共享内存段，横竖屏来回切换也不再崩溃；`-xrandr resize` 使 VNC 分辨率实时跟随 Termux-X11 输出尺寸，避免 RDP 画面拉伸变形。
+
 ## 2. 使用 Termux 启停脚本
 
 > [!IMPORTANT]
@@ -75,6 +90,42 @@ Test-NetConnection 127.0.0.1 -Port 13389
 
 ### 方式 B：同一 Wi-Fi 局域网直连（免插线）
 
-查看 `~/start-rdp.sh` 输出的平板 Wi-Fi IP（例如 `192.168.10.187`），在 `mstsc` 中直接填写该 IP 地址连接即可。
+查看 `~/start-rdp.sh` 输出的平板 Wi-Fi IP（以脚本实际输出为准），在 `mstsc` 中直接填写该 IP 地址连接即可。
+
+## 4. 解决 RDP 粘贴中文被过滤（Windows → KDE Klipper 自动同步）
+
+### 4.1 根因
+
+1. **RFB 3.8 剪贴板协议只认 Latin-1**：`xrdp (libvnc.so) → x11vnc` 链路走的是老版 VNC 剪贴板协商（RFB 3.8），剪贴板内容按 Latin-1 单字节编码传输，UTF-8 中文在进入 X 侧前就被过滤/截断——这是协议层的先天缺陷，无参数可救。
+2. **`xclip` 常驻方案会被 `--kill-on-exit` 杀死**：常规思路是在容器内常驻 `xclip` 做剪贴板桥接，但 `proot-distro login` 的 `--kill-on-exit` 会在登录会话退出时把 `xclip` 一并清理，方案不可靠。
+
+### 4.2 终极解法：Windows 侧轮询 + KDE Klipper DBus 写入
+
+放弃 VNC 剪贴板通道，改为**旁路同步**：Windows 端监听本机剪贴板 → 通过 adb shell 把内容写入容器内常驻的 KDE Klipper（经 DBus），全程绕开 RFB 协议，UTF-8 中文无损。
+
+**① 容器内**：部署 [`scripts/debian/set-kde-clipboard`](../scripts/debian/set-kde-clipboard)，通过 DBus 调用 Klipper 把 stdin 内容写入常驻剪贴板：
+
+```bash
+install -m 755 scripts/debian/set-kde-clipboard /usr/local/bin/set-kde-clipboard
+# 验证：echo "中文测试" | set-kde-clipboard 后，KDE 内 Ctrl+V 应得到「中文测试」
+```
+
+**② Windows 端**：运行纯标准库脚本 [`scripts/windows/watch_clipboard.py`](../scripts/windows/watch_clipboard.py)：
+
+```powershell
+python scripts/windows/watch_clipboard.py
+```
+
+启动时弹窗提供一键操作：以 `redirectclipboard:i:0` 配置窗口化拉起 `mstsc`（阻止 RDP 自身占用/回写剪贴板，避免双向覆盖），并每 1 秒零开销监听 Windows 剪贴板变化，检测到新内容即自动经 adb 推送到容器 Klipper。全程无临时文件、零磁盘缓存垃圾，中文与 emoji 均无损同步。
+
+## 5. 为什么 RDP 无声、手机喇叭有声
+
+**VNC（RFB）协议只传画面与输入，不传音频**：`xrdp + x11vnc` 方案下 `mstsc` 端天然无声。容器内应用的音频由 PulseAudio 经 TCP 直达 Termux 宿主的 PulseAudio，最终从**平板/手机物理扬声器**播出——这是架构使然而非故障。
+
+若确需在电脑端听声音，用 scrcpy 旁路取 Android 音频输出：
+
+```powershell
+scrcpy --no-video --audio-source=output
+```
 
 下一步：[06. 有效方法、可用软件与踩坑复盘](./06-lessons-and-pitfalls.md)

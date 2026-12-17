@@ -1,6 +1,10 @@
 # 6. 有效方法、可用软件与踩坑复盘
 
-本页完整记录本次在小米平板 5 Pro（Snapdragon 870 / Adreno 650 / HyperOS 1.0）上从零构建 Debian 13 桌面容器全过程中**沉淀下来的有效方法**、**实测可用软件矩阵**，以及**走过的弯路与真实踩坑记录**，供后续复现或移植到其他 Android 设备时直接避雷。
+本页完整记录本次在双设备基线上从零构建 Debian 13 桌面容器全过程中**沉淀下来的有效方法**、**实测可用软件矩阵**，以及**走过的弯路与真实踩坑记录**，供后续复现或移植到其他 Android 设备时直接避雷。
+
+**双设备基线**：
+- 小米平板 5 Pro（Snapdragon 870 / Adreno 650 / HyperOS 1.0）
+- Redmi K70（Snapdragon 8 Gen 2 / Adreno 740 / Android 14）
 
 ---
 
@@ -11,25 +15,34 @@
 | **桌面选型** | 跳过 Xfce，直接安装 **KDE Plasma 6（`startplasma-x11`）** | 原生现代暗黑 UI、应用网格启动台、统一配置中心，免去拼凑 Dock/启动器 |
 | **高分屏统一缩放** | 在 **Termux-X11 App 设置**开启 `Display resolution mode = Scaled`（`150%`～`175%`） | 从宿主底层统一硬件缩放，彻底终结 GTK / Qt / Electron 缩放割裂 |
 | **外接鼠标右键** | 在 Termux-X11 开启 `Capture external pointer when possible` | 鼠标右键恢复为真正的 Linux 右键菜单，不再触发 Android 返回 |
-| **GPU 硬件加速** | `virglrenderer-android` + `chmod 777 "$TMPDIR/.virgl_test"` + `GALLIUM_DRIVER=virpipe` | 实测 `virgl (Adreno (TM) 650)` / OpenGL 4.3 / OpenGL ES 3.2，浏览器视频与图形流畅 |
+| **GPU 硬件加速** | `virglrenderer-android` + `chmod 777 "$TMPDIR/.virgl_test"` + `GALLIUM_DRIVER=virpipe` | 实测 `virgl (Adreno (TM) 650/740)` / OpenGL 4.3 / OpenGL ES 3.2，浏览器视频与图形流畅 |
 | **KDE 稳定性双保险** | `kwinrc` 禁用 GLX 合成 + `KWIN_COMPOSE=N` + `QT_QUICK_BACKEND=software` | 彻底消灭 KWin 崩溃与黑屏，同时保留应用层 VirGL GPU 加速 |
 | **锁屏与时区** | 禁用 `kscreenlockerrc` 与 `powerdevilrc` 自动锁屏 + `TZ=Asia/Shanghai` | 避免 `proot` 下 PAM 锁屏无法解锁死循环，时间与物理机同步 |
+| **代理策略** | 直接用 Android 物理机本机代理软件（Clash / FlClash / v2rayNG 的 VPN/TUN 模式） | 容器内所有应用零配置真全局透明代理，详见「五、容器网络模型与代理方案」 |
 | **Office 字体** | 从 Windows `C:\Windows\Fonts\` 批量导入 30 个办公字体并 `fc-cache -fv` | 彻底消除 WPS / ONLYOFFICE 缺失宋体、黑体、Wingdings、Symbol 弹窗 |
-| **文件双向互通** | `/sdcard/LinuxWorkspace` + 家目录软链接 + Dolphin `user-places.xbel` 书签 | 平板 Android 与 Debian 零复制读写同一份笔记与文档 |
+| **文件双向互通** | `/sdcard/LinuxWorkspace` + 家目录软链接 + Dolphin `user-places.xbel` 书签 | Android 与 Debian 零复制读写同一份笔记与文档 |
 | **RDP 远程桌面** | Termux 侧 `setsid nohup` 拉起 `x11vnc :5900` + `xrdp :3389`（`libvnc.so`） | 绕开 `proot` PAM 限制，保留 GPU 画面，兼容 Windows `mstsc` |
+| **RDP 中文剪贴板** | Windows 端 `watch_clipboard.py` 轮询 + 容器内 `set-kde-clipboard` 经 DBus 写 Klipper | 绕开 RFB 3.8 Latin-1 协议限制，UTF-8 中文无损自动同步 |
+| **x11vnc 抗旋转** | `-noshm -xrandr resize` + `LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8` | 免疫横竖屏切换触发的 `MIT-SHM BadMatch` 崩溃 |
 
 ---
 
-## 二、实测可用的 ARM64 软件清单
+## 二、实测可用的 ARM64 软件矩阵
 
 | 软件 | 安装方式 | 状态 | 备注 |
 | :--- | :--- | :--- | :--- |
 | **KDE Plasma 6.3.6** | `apt install kde-plasma-desktop kwin-x11 konsole dolphin` | ✅ 稳定 | 需禁用 KWin GLX 合成与锁屏 |
-| **Chromium** | `apt install chromium chromium-l10n` | ✅ 稳定 | 需 `--no-sandbox --disable-dev-shm-usage`，B 站视频正常播放 |
+| **Chromium**（默认浏览器） | `apt install chromium chromium-l10n` | ✅ 稳定 | 需 `--no-sandbox --disable-dev-shm-usage`；B 站视频正常；已注册三处联动默认浏览器 |
+| **Gemini 独立窗口** | `chromium --app=https://gemini.google.com` | ✅ 稳定 | PWA 模式无地址栏，桌面入口直开 |
 | **ONLYOFFICE 10.0** | 官方 ARM64 `.deb` | ✅ 稳定 | 需 `--no-sandbox --disable-dev-shm-usage --disable-gpu-sandbox` |
-| **WPS Office 365 (12.1)** | 官方 ARM64 `.deb`（浏览器下载） | ✅ 稳定 | 导入 Windows 字体后排版体验极佳 |
-| **Obsidian 1.15** | 官方 GitHub `arm64.tar.gz` | ✅ 稳定 | 官方无 `arm64.deb`，需 `--no-sandbox --disable-dev-shm-usage` |
+| **WPS Office 365 (12.1)** | 官方 ARM64 `.deb`（浏览器下载） | ✅ 稳定 | `libm.so.6` 一行修复 + 导入 Windows 字体后排版体验极佳 |
+| **Obsidian 1.15** | 官方 GitHub `arm64.tar.gz` | ✅ 稳定 | 类 Typora Live Preview；需 `--no-sandbox --disable-dev-shm-usage` |
+| **Antigravity 2.0 App (`v2.41+`)** | 官网 Linux ARM64 `.tar.gz` | ✅ 稳定 | 需 `--no-sandbox --disable-dev-shm-usage`；勿装旧版 `antigravity-debian` 1.x IDE |
 | **LibreOffice (GTK3)** | `apt install libreoffice libreoffice-gtk3 libreoffice-l10n-zh-cn` | ✅ 稳定 | 设 `SAL_USE_VCLPLUGIN=gtk3` + `notebookbar.ui` 现代选项卡 |
+| **VLC 3.0** | `apt install vlc` | ✅ 稳定 | 影音播放，音频走 PulseAudio 出手机扬声器 |
+| **Flameshot** | `apt install flameshot` | ✅ 稳定 | 截图标注开箱即用 |
+| **`htop`** | `apt install htop` | ✅ 稳定 | 替代 `btop`（后者读不了 Android `/sys/devices`） |
+| **Python 3.13 + Git** | `apt install git python3-venv python3-pip` | ✅ 稳定 | `/usr/bin/` 系统级安装，全用户可用 |
 | **xrdp + x11vnc** | `apt install xrdp x11vnc` | ✅ 稳定 | Windows `mstsc` 通过 USB `13389` 或 Wi-Fi `3389` 直连 |
 
 ---
@@ -37,27 +50,82 @@
 ## 三、走过的弯路复盘
 
 1. **先装 Xfce 再魔改 Plank + Rofi + Arc-Dark，最终全部推倒重装 KDE Plasma 6**
-   - **教训**：在 5.5 GiB+ 内存且具备 VirGL GPU 加速的现代平板上，Xfce 原生界面像旧版 Win7，即便拼凑 Plank Dock、Rofi 启动台、Whisker Menu，整体触控手感与缩放一致性依然远不如原生 **KDE Plasma 6**。**新设备应直接从 KDE Plasma 6 起步。**
-2. **试图为小米平板 5 Pro 用 ADB 安装官方「PC 级 WPS」APK**
+   - **教训**：在大内存且具备 VirGL GPU 加速的现代平板上，Xfce 原生界面像旧版 Win7，即便拼凑 Plank Dock、Rofi 启动台、Whisker Menu，整体触控手感与缩放一致性依然远不如原生 **KDE Plasma 6**。**新设备应直接从 KDE Plasma 6 起步。**
+2. **误装旧版 `antigravity-debian` APT 源的 1.x IDE**
+   - **教训**：APT 源里的 1.x 包是 IDE 版而非 2.0 App，且其后端进程在 `proot` 中极易崩溃。**必须从官网下载 Linux ARM64 的 `Antigravity.tar.gz`（`v2.41+`）解压安装**，并在启动包装中加 `--no-sandbox --disable-dev-shm-usage`。
+3. **试图在容器启动脚本中写死局域网代理 IP 与端口**
+   - **教训**：一旦局域网代理的 IP/端口变动，所有 `.sh` 脚本与配置文件都要逐一修改，维护繁琐且极易遗漏。**正解是直接使用 Android 物理机本机代理软件的 VPN/TUN 模式**（详见「五」），容器内零配置真全局透明代理；脚本级代理仅保留 `adb reverse` 一次性场景。
+4. **试图为平板用 ADB 安装官方「PC 级 WPS」APK**
    - **教训**：小米官方 PC 级 WPS（`com.xiaomi.wpslauncher`）绑定小米平板 6 系列及更新机型的澎湃 OS 底层 PC 引擎框架与白名单，小米平板 5 Pro 无可用独立 APK；直接在 Debian 13 容器内安装原生 Linux ARM64 版 WPS 365 + ONLYOFFICE 才是正解。
-3. **尝试探测 WPS 公开 CDN 历史直链**
-   - **教训**：金山公开 CDN 的 ARM64 历史直链（11723 / 11720 / 11664 / 9719）现已全部返回 `403/404`，需通过官方下载页或信创渠道获取 `.deb` 后离线安装。
+5. **尝试探测 WPS 公开 CDN 历史直链**
+   - **教训**：金山公开 CDN 的 ARM64 历史直链现已全部返回 `403/404`，需通过官方下载页或信创渠道获取 `.deb` 后离线安装。
+6. **安装 `btop` 做系统监控**
+   - **教训**：Android SELinux 限制导致 `btop` 无法读取 `/sys/devices`，启动即报错。**直接使用 `htop`**，功能足够且零报错。
 
 ---
 
-## 四、踩过的 12 个真实大坑与根因修复
+## 四、真实大坑与根因修复
 
 | # | 踩坑现象 | 根因分析 | 最终解决方案 |
 | :--- | :--- | :--- | :--- |
-| 1 | `proot-distro install debian` 报 `Errno 110` 超时 | 默认从 Docker Hub 拉取镜像，直连被阻断 | 通过 `adb reverse` 临时借用电脑代理端口，装完后 `adb reverse --remove` |
-| 2 | Debian 13 换清华 HTTPS 源后报 `Unable to locate package` | Debian 13（`trixie`）最小化镜像默认未预装 `ca-certificates` | 先用 `http://` 清华源执行 `apt update && apt install -y ca-certificates`，再切回 HTTPS |
-| 3 | 启动脚本报 `--load=...: command not found` 且直接退回 shell | 跨端复制粘贴在 `\` 续行符后引入了尾随空格或 CRLF | 所有 `.sh` 脚本的长命令统一写成**单行、零 `\` 续行符**，使用 LF 换行 |
-| 4 | `virgl_test_server_android > /tmp/virgl.log` 报错 | Termux 宿主没有 `/tmp` 目录 | 统一改用 `$TMPDIR`（`/data/data/com.termux/files/usr/tmp`） |
-| 5 | `glxinfo -B` 报 `X Error: BadMatch (X_GetImage)` | Termux-X11 + `virpipe` 在 GLX 路径存在 `X_GetImage` 限制 | 使用 `eglinfo -B` 验证 GPU（正确显示 `virgl (Adreno (TM) 650)`） |
-| 6 | KDE 启动后黑屏 + 左上角小块壁纸 + 连续弹出 `KWin 意外关闭` | `kwin_x11` 在 VirGL 上开启 GLX 合成触发驱动不稳定检测并崩溃 | `kwinrc` 设 `Enabled=false`、`OpenGLIsUnsafe=true`，启动变量加 `KWIN_COMPOSE=N` 与 `QT_QUICK_BACKEND=software` |
-| 7 | KDE 超时锁屏后输入密码永远提示「解锁失败」 | `kscreenlocker_greet` 调用 `unix_chkpwd` 需要真实 `setuid root` 读 `/etc/shadow`，`proot` 下恒失败 | `kscreenlockerrc` 彻底禁用自动锁屏（`Autolock=false`、`Timeout=0`），交由 Android 物理机锁屏 |
-| 8 | ONLYOFFICE / Chromium / Obsidian 点击菜单图标无反应 | Electron / CEF 沙箱在无 Root `proot` 下缺少内核 namespace 权限，且 XFCE/KDE 优先读系统级 `.desktop` | 同步给系统级与用户级 `.desktop` 加上 `--no-sandbox --disable-dev-shm-usage`（ONLYOFFICE 额外加 `--disable-gpu-sandbox`） |
-| 9 | 容器内系统时间比物理机慢 8 小时 | Debian 最小化镜像默认为 UTC 时区 | 软链 `/usr/share/zoneinfo/Asia/Shanghai` 到 `/etc/localtime` 并在启动脚本加 `TZ=Asia/Shanghai` |
-| 10 | 浏览器播放 B 站有画面无声音（标签页小喇叭亮） | `pulseaudio` 的 `--exit-idle-time=600` 导致 10 分钟空闲后自动退出，或 TCP 模块缺 `auth-anonymous=1` | 改为 `--exit-idle-time=-1` 永不超时退出并显式加 `auth-anonymous=1` |
-| 11 | 容器内启动的 `x11vnc` / `xrdp` 退出 SSH 后瞬间消失 | `proot-distro login` 的 `--kill-on-exit` 会清理子进程 | 在 Termux 宿主侧通过 `setsid nohup proot-distro login ... -- exec` 独立拉起，并 `--bind` X11 套接字 |
-| 12 | Windows `adb forward tcp:3389 tcp:3389` 失败（10013） | Windows 本机远程桌面服务已占用 `3389` 端口 | 改为转发本机高位端口 `adb forward tcp:13389 tcp:3389`，`mstsc` 连接 `127.0.0.1:13389` |
+| 1 | Termux 首次 `pkg install openssh` 报 `libcrypto.so.4` 缺失，`ssh-keygen -A` 也失败 | 新装 Termux 未先 `pkg upgrade`，旧仓库索引拉到与当前环境不匹配的包 | 先执行 `pkg upgrade -y` 刷新全部基础包后再 `pkg install openssh`；密钥缺失时用 `ssh-keygen -A` 补齐 |
+| 2 | `proot-distro install debian` 报 `Errno 110` 超时 | 默认从 Docker Hub 拉取镜像，直连被阻断 | 通过 `adb reverse` 临时借用电脑代理端口，装完后 `adb reverse --remove` |
+| 3 | Debian 13 换清华 HTTPS 源后报 `Unable to locate package` | Debian 13（`trixie`）最小化镜像默认未预装 `ca-certificates`，且可能残留官方 `debian.sources` | 先用 `http://` 清华源执行 `apt update && apt install -y ca-certificates`，再切回 HTTPS；检查并清空 `/etc/apt/sources.list.d/debian.sources` 中的残留官方源 |
+| 4 | 启动脚本报 `--load=...: command not found` 且直接退回 shell | 跨端复制粘贴在 `\` 续行符后引入了尾随空格或 CRLF | 所有 `.sh` 脚本的长命令统一写成**单行、零 `\` 续行符**，使用 LF 换行 |
+| 5 | `virgl_test_server_android > /tmp/virgl.log` 报错 | Termux 宿主没有 `/tmp` 目录 | 统一改用 `$TMPDIR`（`/data/data/com.termux/files/usr/tmp`） |
+| 6 | `glxinfo -B` 报 `X Error: BadMatch (X_GetImage)` | Termux-X11 + `virpipe` 在 GLX 路径存在 `X_GetImage` 限制 | 使用 `eglinfo -B` 验证 GPU（正确显示 `virgl (Adreno (TM) 650/740)`） |
+| 7 | KDE 启动后黑屏 + 连续弹出 `KWin 意外关闭` | `kwin_x11` 在 VirGL 上开启 GLX 合成触发驱动不稳定检测并崩溃 | `kwinrc` 设 `Enabled=false`、`OpenGLIsUnsafe=true`，启动变量加 `KWIN_COMPOSE=N` 与 `QT_QUICK_BACKEND=software` |
+| 8 | KDE 超时锁屏后输入密码永远提示「解锁失败」 | `kscreenlocker_greet` 调用 `unix_chkpwd` 需要真实 `setuid root` 读 `/etc/shadow`，`proot` 下恒失败 | `kscreenlockerrc` 彻底禁用自动锁屏（`Autolock=false`、`Timeout=0`），交由 Android 物理机锁屏 |
+| 9 | ONLYOFFICE / Chromium / Obsidian / Antigravity 点击菜单图标无反应 | Electron / CEF 沙箱在无 Root `proot` 下缺少内核 namespace 权限，且 DE 优先读系统级 `.desktop` | 同步给系统级与用户级 `.desktop` 加上 `--no-sandbox --disable-dev-shm-usage`（ONLYOFFICE 额外加 `--disable-gpu-sandbox`） |
+| 10 | 容器内系统时间比物理机慢 8 小时 | Debian 最小化镜像默认为 UTC 时区 | 软链 `/usr/share/zoneinfo/Asia/Shanghai` 到 `/etc/localtime` 并在启动脚本加 `TZ=Asia/Shanghai` |
+| 11 | 浏览器播放视频有画面无声音（标签页小喇叭亮） | `pulseaudio` 的 `--exit-idle-time=600` 导致 10 分钟空闲后自动退出，或 TCP 模块缺 `auth-anonymous=1` | 改为 `--exit-idle-time=-1` 永不超时退出并显式加 `auth-anonymous=1` |
+| 12 | 容器内启动的 `x11vnc` / `xrdp` 退出 SSH 后瞬间消失 | `proot-distro login` 的 `--kill-on-exit` 会清理子进程 | 在 Termux 宿主侧通过 `setsid nohup proot-distro login ... -- exec` 独立拉起，并 `--bind` X11 套接字 |
+| 13 | 横竖屏切换后 RDP 报 `VNC error - problem connecting` | 分辨率/屏幕方向变化触发 `x11vnc` `MIT-SHM (X_ShmGetImage) BadMatch` 崩溃 | `x11vnc` 加 `-noshm -xrandr resize`，并以 `LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8` 启动（详见 05 篇 1.1 节） |
+| 14 | Windows `adb forward tcp:3389 tcp:3389` 失败（10013） | Windows 本机远程桌面服务已占用 `3389` 端口 | 改为转发本机高位端口 `adb forward tcp:13389 tcp:3389`，`mstsc` 连接 `127.0.0.1:13389` |
+| 15 | Android 14 / HyperOS 下容器进程偶发被系统 `Signal 9` 强杀 | Android 12–14 幽灵进程杀手默认限制 `max_phantom_processes=32` | 通过 ADB 执行 `device_config put activity_manager max_phantom_processes 2147483647` 与 `settings put global settings_enable_monitor_phantom_procs false` |
+| 16 | WPS Office 365 登录报「页面加载失败 错误码：-1002」，且点击蓝色「+ 新建」一直转圈 | WPS 365 ARM64 在 `addons/cef/` 中自带旧版 `libm.so.6`，在 Debian 13 (glibc 2.41) 下触发 GLIBC 符号缺失导致 `libcef.so` 无法加载 | 执行 `sudo mv /opt/kingsoft/wps-office/office6/addons/cef/libm.so.6 /opt/kingsoft/wps-office/office6/addons/cef/libm.so.6.bak` 改用系统 glibc；另设 `AppComponentMode=prome_independ` 并用顶部标签栏 `+` / `Ctrl+N` 秒建空白文档 |
+| 17 | RDP 连接后从 Windows 复制中文粘贴到 KDE 全部丢失/乱码 | ① `xrdp (libvnc.so) → x11vnc` 走老版 RFB 3.8 Latin-1 剪贴板协议，天然过滤中文；② 容器内常驻 `xclip` 会被 `proot --kill-on-exit` 杀死 | 放弃 VNC 剪贴板通道：Windows 端 `watch_clipboard.py` 每 1 秒监听 + 容器内 `set-kde-clipboard` 经 DBus 写入常驻 KDE Klipper，UTF-8 中文无损（详见 05 篇第 4 节） |
+| 18 | Antigravity 2.0 新建项目后文件树一直为空不刷新 | `inotify` 在 `proot` 下不可用，文件变更监听失效 | 重启一次 Antigravity 即恢复正常；养成建库后重启的习惯 |
+| 19 | `Termux:Widget` 桌面小部件不显示脚本 | ① `Termux:Widget` 与 Termux 主程序非同一 F-Droid 签名；② 未授予「后台弹窗」与「悬浮窗」权限 | 从同一渠道（F-Droid）安装同签名版本，并在系统设置中开启后台弹窗 + 悬浮窗双权限 |
+
+---
+
+## 五、容器网络模型与代理方案
+
+### 1. 网络模型
+
+免 Root `proot` 并非 Docker / 桥接网络，而是**直接共享 Android 物理机网络栈**：没有独立 Network Namespace，也没有 `/dev/net/tun` 权限。因此**不能在容器内部开启 Clash TUN 模式**——TUN 需要内核层创建虚拟网卡，`proot` 容器没有这个能力。容器内一切流量出口本质上就是 Android 物理机的网络栈本身。
+
+### 2. 核心原则：直接使用 Android 物理机本机代理（首选且唯一推荐方案）
+
+在 Android 物理机上直接开启代理软件的 **VPN / TUN 模式**（Clash / FlClash / v2rayNG 均支持），并确认以下两点：
+
+- **Termux 不在分应用绕过（分应用代理/排除列表）中**——否则 Termux 与其内 `proot` 容器流量会绕过 VPN 直连，表现为「手机浏览器能上 Google、容器内全部失败」；
+- **关闭 Android Wi-Fi 的手动代理设置**——系统级手动代理只作用于 Android 框架层 App，既不走 TUN，也不向 Termux/`proot` 注入任何代理环境变量，留着只会制造「部分通、部分不通」的排障噪声。
+
+配置到位后，**容器内所有应用（Chromium、Antigravity、终端 curl/apt/git 等）无需任何配置，自动真全局透明走代理**，与 Android 本机 App 的网络行为完全一致。
+
+**强烈不建议在 `.sh` 启动脚本或容器配置文件中写死局域网代理 IP 与端口**：
+
+- 局域网 IP（DHCP 重分配）、代理软件端口（换工具/换端口）一旦变动，所有脚本全部失效，且散落在多处配置中排查繁琐；
+- 代理逻辑应收敛在 Android 物理机一层，容器保持零代理配置，才是免维护的正解。
+
+仅在**首次拉取 Docker Hub 镜像**等一次性、物理机代理无法覆盖的场景下，临时用 `adb reverse` 借用电脑代理：
+
+```bash
+# 一次性借用电脑代理端口（仅安装期使用）
+adb reverse tcp:7897 tcp:7897
+# ……执行 proot-distro install debian ……
+# 完成后立即移除，不留残留配置
+adb reverse --remove
+```
+
+### 3. 默认浏览器联动
+
+需要**三处同时配置**，避免 Antigravity / 命令行弹出 OAuth 登录页时崩溃或绕过代理：
+
+- **`kdeglobals`**：设 KDE 图形层默认浏览器；
+- **`xdg-settings` / `xdg-mime`**：设 XDG 层默认浏览器；
+- **`update-alternatives`**：将 `x-www-browser` 指向 `/usr/local/bin/chromium-proot`（内部自带 `--no-sandbox`）。
+
+三者统一指向同一个带沙箱豁免的启动器后，任何应用调用系统默认浏览器都会自动带上正确的启动参数。

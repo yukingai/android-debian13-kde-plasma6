@@ -44,6 +44,9 @@ pkg install -y termux-x11-nightly proot-distro pulseaudio virglrenderer-android 
 > [!NOTE]
 > 在 `pkg upgrade` 过程中若弹出 `openssl.cnf (Y/I/N/O/D/Z) [default=N] ?`，直接输入 `Y` 并回车采用维护者新配置。
 
+> [!IMPORTANT]
+> **Termux 首次装 `openssh` 避坑**：必须先执行 `pkg upgrade -y` 完成 `libopenssl` 等基础库升级，**再**安装 `openssh` 并启动 `sshd`，否则旧版 `libcrypto.so.4` 缺失会导致 `sshd` 启动失败。若启动仍报 `no hostkeys available`，补执行 `ssh-keygen -A` 生成主机密钥后再 `sshd`。
+
 ## 3. 配置 Termux-X11 显示缩放与外部鼠标（关键）
 
 Android 平板普遍为 2K/2.5K 高分屏，Linux 下 GTK、Qt、Electron 应用各自读取不同的缩放变量，容易出现界面大小不统一、按钮过小难以点击的问题。**最治本的方法是在 Termux-X11 宿主端开启硬件全局缩放**：
@@ -56,6 +59,34 @@ Android 平板普遍为 2K/2.5K 高分屏，Linux 下 GTK、Qt、Electron 应用
 | `Display scale` | **`150%` ～ `175%`** | 适配 2560×1600 平板屏幕（实测逻辑分辨率约 `1424×785`，触控与键鼠均舒适） |
 | `Capture external pointer when possible` | **开启** | 解决 Android 外接鼠标右键默认变成“返回键”的问题，使其成为真正的桌面右键菜单 |
 | `Touchscreen input mode` | `Direct touch` 或 `Simulated touchpad` | 纯触控时双指轻点即可呼出右键菜单 |
+
+## 3.5 Android 12–14 幽灵进程限制放宽（防 `Signal 9` 强杀，关键）
+
+Android 12 起，系统对后台「幽灵进程」数量有严格限制，超限即向 Termux 全部子进程发送 `Signal 9` 强杀——KDE Plasma、VirGL、PulseAudio 等后台进程会在切后台或开新应用后集体死亡，容器「莫名闪退」几乎全部源于此。需通过 ADB 一次性放宽限制：
+
+```powershell
+# Windows 电脑端（平板插 USB，已授权 ADB）
+adb shell device_config put activity_manager max_phantom_processes 2147483647
+adb shell settings put global settings_enable_monitor_phantom_procs false
+```
+
+> [!WARNING]
+> 部分设备重启后该设置会回滚，重启平板后需重新执行一次。Android 14（Redmi K70 实测）同样适用且必要。
+
+## 3.6 `Termux:Widget` 手机桌面一键中文启停图标（可选但强烈推荐）
+
+无需每次打开 Termux 手敲命令，直接在手机桌面点击图标启停桌面：
+
+1. 从 **F-Droid** 安装 **`Termux:Widget`**（必须与 Termux **同签名**，即同为 F-Droid 版；Play 版与 F-Droid 版签名不同会互相不可见）；
+2. 在 Termux 中执行仓库脚本 [`scripts/termux/setup-shortcuts.sh`](../scripts/termux/setup-shortcuts.sh)，自动在 `~/.shortcuts/` 下创建四个中文快捷方式：
+   - `启动KDE桌面`（调用 `start-linux.sh`）
+   - `关闭KDE桌面`（调用 `stop-linux.sh`）
+   - `开启RDP远程`（调用 `start-rdp.sh`）
+   - `关闭RDP远程`（调用 `stop-rdp.sh`）
+3. 长按桌面空白处 → 添加 **Termux:Widget** 小部件 → 把四个快捷方式钉到桌面即可一键启停。
+
+> [!IMPORTANT]
+> **HyperOS / MIUI 必须为 `Termux:Widget` 开启两项权限**：①「后台弹出界面」；②「显示在其他应用的上层 / 悬浮窗」。缺任一项，点击桌面图标时脚本静默无响应。
 
 ## 4. 可选：通过 USB ADB 开启 PC 端 SSH 与代理通道
 

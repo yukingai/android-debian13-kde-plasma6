@@ -112,4 +112,53 @@ chmod +x ~/start-linux.sh ~/stop-linux.sh
 - **首次打开浏览器弹出「KDE 密码库服务（KWallet）」**：选择 **「传统方式，blowfish 加密文件」** → 下一步 → **密码框全部留空** → 完成，以后不再弹窗。
 - **切换全屏启动台**：右键点击左下角应用启动器 → **显示替代部件** → 选择 **应用程序面板（Application Dashboard）**。
 
+## 5. 中文输入法：Fcitx5 + 智能拼音
+
+容器内一键部署仓库脚本 [`scripts/debian/setup-fcitx5.sh`](../scripts/debian/setup-fcitx5.sh)（安装 `fcitx5` + `fcitx5-chinese-addons` 智能拼音，并写入开机自启）。也可手动执行：
+
+```bash
+sudo apt install -y fcitx5 fcitx5-chinese-addons fcitx5-config-qt
+```
+
+输入法环境变量由 Termux 侧 [`scripts/termux/start-linux.sh`](../scripts/termux/start-linux.sh) 统一注入到容器进程，无需在 KDE 内逐应用配置：
+
+| 环境变量 | 值 | 作用 |
+| :--- | :--- | :--- |
+| `GTK_IM_MODULE` | `fcitx` | GTK 应用（Chromium 等）走 Fcitx5 输入 |
+| `QT_IM_MODULE` | `fcitx` | Qt 应用（KDE 全家桶、Konsole）走 Fcitx5 输入 |
+| `XMODIFIERS` | `@im=fcitx` | X11 层通用回退 |
+
+双场景实测：
+
+| 场景 | 输入方式 |
+| :--- | :--- |
+| RDP 远程（Windows `mstsc` + 物理键盘） | `Ctrl+Space` 中英文切换，候选词键盘数字选词 |
+| 手机 Termux-X11 纯触控 | 点击 Fcitx5 托盘图标切换，**候选词可直接触控点选** |
+
+> [!NOTE]
+> 若个别应用（如 Electron 系）候选框不跟随光标，属 `XIM` 回退正常现象，不影响输入内容。
+
+## 6. 类 Win11 任务视图与多虚拟桌面
+
+在 `KWIN_COMPOSE=N`（禁 GLX 合成）的稳定性前提下，KWin 自带的桌面特效不可用，改用轻量组件实现类 Win11 任务视图体验。容器内一键部署仓库脚本 [`scripts/debian/setup-taskview.sh`](../scripts/debian/setup-taskview.sh)，包含三件套：
+
+| 组件 | 作用 |
+| :--- | :--- |
+| **`rofi`**（暗黑主题窗口总览） | 快捷键呼出全窗口缩略图总览（替代 KWin 原生「呈现窗口」特效），选中即跳转 |
+| **`qdbus6`** 一键新建虚拟桌面 | 一条命令动态新建/切换虚拟桌面，无需进系统设置逐个添加 |
+| **KDE 任务栏分页器（Pager）** | 在底部面板添加 Pager 部件，多虚拟桌面像 Win11 任务视图一样横向分页点击切换 |
+
+核心用法：
+
+```bash
+# qdbus6 一键新建虚拟桌面（单行命令）
+qdbus6 org.kde.KWin /KWin org.kde.KWin.slotAddDesktop
+
+# rofi 呼出窗口总览（建议绑定到全局快捷键，如 Meta+W）
+rofi -show window -theme dark
+```
+
+> [!TIP]
+> 多虚拟桌面配合 RDP 远程办公尤其好用：桌面 1 放浏览器查资料、桌面 2 放 WPS/ONLYOFFICE 写文档，任务栏 Pager 一键横向切换，交互习惯与 Win11 完全一致。
+
 下一步：[04. 生产力软件、Windows 字体与存储互通](./04-apps-and-fonts.md)
