@@ -1,5 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -euo pipefail
+export PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
+export TMPDIR="${TMPDIR:-$PREFIX/tmp}"
+mkdir -p "$TMPDIR"
 pgrep -x sshd >/dev/null 2>&1 || sshd 2>/dev/null || true
 
 # Stop any previous x11vnc/xrdp instances safely without matching this shell
