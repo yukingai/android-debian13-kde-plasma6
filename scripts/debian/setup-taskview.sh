@@ -32,10 +32,11 @@ chmod +x /usr/local/bin/task-view
 
 cat > /usr/local/bin/new-desktop <<'EOF'
 #!/bin/bash
-NEW_DESKTOP=$(qdbus6 org.kde.KWin /VirtualDesktopManager org.kde.KWin.VirtualDesktopManager.createDesktop 0)
-if [ -n "${NEW_DESKTOP:-}" ]; then
-    qdbus6 org.kde.KWin /VirtualDesktopManager org.kde.KWin.VirtualDesktopManager.currentDesktop "$NEW_DESKTOP"
-fi
+COUNT=$(qdbus6 org.kde.KWin /VirtualDesktopManager org.kde.KWin.VirtualDesktopManager.count 2>/dev/null || echo 1)
+NEXT=$((COUNT + 1))
+qdbus6 org.kde.KWin /VirtualDesktopManager org.kde.KWin.VirtualDesktopManager.createDesktop "$COUNT" "桌面 ${NEXT}"
+sleep 0.2
+qdbus6 org.kde.KWin /KWin org.kde.KWin.setCurrentDesktop "$NEXT" 2>/dev/null || true
 EOF
 chmod +x /usr/local/bin/new-desktop
 
@@ -48,6 +49,7 @@ Name=任务视图
 Exec=/usr/local/bin/task-view
 Icon=window-duplicate
 Terminal=false
+StartupNotify=false
 Categories=System;
 EOF
 
@@ -58,6 +60,7 @@ Name=新建虚拟桌面
 Exec=/usr/local/bin/new-desktop
 Icon=add-workspace
 Terminal=false
+StartupNotify=false
 Categories=System;
 EOF
 
