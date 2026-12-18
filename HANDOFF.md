@@ -60,7 +60,7 @@
 4. 网络代理优先直接使用 Android 物理机代理软件（Clash/FlClash TUN VPN，Termux 不绕过），
    严禁在任何脚本或配置文件中写死代理 IP/端口；
 5. 所有脚本直接复用 scripts/ 现成脚本，不要重写；.sh 单行、零 \ 续行符、LF 换行；
-   严守第 5 节 Top 15 硬约束与第 6 节安全红线；
+   严守第 5 节 Top 17 硬约束与第 6 节安全红线；
 6. 长耗时安装（apt / proot-distro install，尤其步 4 的 papirus-icon-theme 双轮建缓存 20～40 分钟）
    严禁短间隔轮询，设 5～10 分钟长间隔等待或通知式确认，勿误判卡死而强杀。
 新设备基线可能与小米平板 5 Pro / Redmi K70 / vivo Y500（V2506A）不同，凡 GPU 非 Adreno（如 Mali）先看第 3 节渲染回退项再动手。
@@ -212,7 +212,7 @@ Termux 侧 `bash scripts/termux/start-linux.sh`（后台脱离启动：VirGL + P
 
 ---
 
-## 5. 高危避坑速查（Top 15 硬约束）
+## 5. 高危避坑速查（Top 17 硬约束）
 
 1. **Debian 13 先装证书**：`trixie` 最小镜像无 `ca-certificates`，HTTPS 源直接 `Unable to locate package`。先用 `http://` 源装 `ca-certificates` 再切 HTTPS。
 2. **Termux 无 `/tmp`**：日志/套接字一律 `$TMPDIR`，`virgl_test_server_android > /tmp/...` 必挂。
@@ -229,6 +229,8 @@ Termux 侧 `bash scripts/termux/start-linux.sh`（后台脱离启动：VirGL + P
 13. **`x11vnc -storepasswd` 必须传容器绝对路径 `/home/paduser/.vnc/passwd`**：在外层 Termux Shell 用 `~` 会提前展开致 `VNC password failed`；且 VNC 密码仅识别前 8 位。
 14. **`rofi 1.7.5` 的 `@theme "Arc-Dark"` 必须写在 `configuration { ... }` 块外**（块内不生效）；Plasma 6 `createDesktop` DBus 需传 2 参数 `(position, name)`（旧 1 参数调用报错），且新建 `.desktop` 需加 `StartupNotify=false` 防点击空转圈。
 15. **`papirus-icon-theme.postinst` 在 proot 下会执行两轮 `gtk-update-icon-cache`（耗时 20～40 分钟），属正常构建勿强杀**；Termux 三件套需用 ADB 放开 `SYSTEM_ALERT_WINDOW` 与 `deviceidle whitelist`（见第 3.3 节一键命令），否则 Widget 报悬浮窗权限错误 / 后台被杀。
+16. **Widget 重启后 Termux-X11 黑屏只剩 `❌` 光标**：`Termux:Widget` 启动子进程不自动导出 `TMPDIR`，`termux-x11 :0` 建不出 `$PREFIX/tmp/.X11-unix/X0` 套接字，容器内 `--shared-tmp` 找不到 X0（`kde-session.log` 报 `$DISPLAY is not set or cannot connect to the X server.`）。修复：启动脚本开头强制 `export PREFIX`/`export TMPDIR` + `mkdir -p "$TMPDIR"`，清理旧 `.X0-lock`/`.X11-unix/X0`，并循环等待 X0 套接字就绪后再拉 `startplasma-x11`（`start-linux.sh` 已内置）。
+17. **重启后 RDP 卡死在 `xrdp` 登录框进不去**：旧 `x11vnc` 在 proot 下失去 `:0` 后僵死且忽略 `SIGTERM`，霸占 `5900` 端口（`x11vnc.log` 报 `ListenOnTCPPort: Address already in use`），`xrdp` 连上的是僵死旧实例。修复：`start-rdp.sh`/`stop-rdp.sh` 先 `pkill -f`（SIGTERM）等 `0.5s` 再补 `pkill -9 -f`（SIGKILL）兜底，确保 `5900`/`3389` 端口彻底释放。
 
 ---
 
