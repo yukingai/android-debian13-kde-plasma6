@@ -108,6 +108,10 @@ chmod +x ~/start-linux.sh ~/stop-linux.sh
 ## 4. 启动、关闭与首次弹窗处理
 
 - **启动桌面**：在 Termux 中执行 `~/start-linux.sh`，等待 2～3 秒切到 **Termux-X11** App 即可进入满屏 KDE Plasma 6 桌面。
+
+![KDE Plasma 6 中文桌面与开始菜单](../assets/images/kde-menu.png)
+
+![Konsole htop 与 VirGL/xrdp 进程状态](../assets/images/htop-virgl.png)
 - **彻底关机释放内存**：在 Termux 中执行 `~/stop-linux.sh`（不要在容器内执行 `shutdown`/`poweroff`，`proot` 下无 `systemd`）。
 - **首次打开浏览器弹出「KDE 密码库服务（KWallet）」**：选择 **「传统方式，blowfish 加密文件」** → 下一步 → **密码框全部留空** → 完成，以后不再弹窗。
 - **切换全屏启动台**：右键点击左下角应用启动器 → **显示替代部件** → 选择 **应用程序面板（Application Dashboard）**。

@@ -85,6 +85,8 @@ rm -f /tmp/wps-office_*_arm64.deb
 - **切换为独立组件模式**：将 `~/.config/Kingsoft/Office.conf` 中 `AppComponentMode=prome_fushion` 改为 `AppComponentMode=prome_independ`（并在启动包装中导出 `QTWEBENGINE_DISABLE_SANDBOX=1`），绕开整合模式拉取云端模板的转圈问题。
 - **正确新建文档姿势**：从应用菜单打开 **WPS 文字 / 表格 / 演示** 后，不要点中间蓝色「+ 新建」（在线模板画廊会转圈），用**顶部标签栏右侧 `+`** 或 **`Ctrl+N`** 秒建空白文档。
 
+![WPS 365 正常新建文档与共享工作区互通](../assets/images/wps-office.png)
+
 ## 3. 安装 Obsidian（ARM64 `tar.gz`）
 
 从 GitHub Releases 下载最新 `obsidian-*-arm64.tar.gz` 并解压至 `/opt`：

@@ -1,6 +1,8 @@
 # Local reference & large binaries (do not push to GitHub)
 macOS 配置 _ UniXNU.html
 macOS 配置 _ UniXNU_files/
+参考的Readme/
+apk/
 *.deb
 *.tar
 *.tar.gz

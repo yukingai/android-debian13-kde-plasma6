@@ -116,14 +116,17 @@ OpenGL ES profile version string: OpenGL ES 3.2 Mesa ...
 > [!NOTE]
 > 在 Termux-X11 + `virpipe` 下，`glxinfo -B` 可能因 GLX `X_GetImage` 返回 `BadMatch` 报错，属正常现象；应使用 **`eglinfo -B`** 验收渲染器。
 
-### 实测性能基线（双设备）
+### 实测性能基线（三设备）
 
 | 设备 / GPU | 验收结果 | 性能 |
 | :--- | :--- | :--- |
 | Xiaomi Pad 5 Pro / Adreno 650 | `virgl (Adreno (TM) 650)` / OpenGL 4.3 / GLES 3.2 | 桌面流畅，应用渲染正常 |
 | Redmi K70 / Adreno 740 | `virgl (Adreno (TM) 740)` / OpenGL 4.3 / GLES 3.2 | `glmark2-es2`（800×600）实测 Score 124：`build 117 FPS` / `texture 156 FPS` / `shading 93 FPS` / `jellyfish 135 FPS` |
+| vivo V2506A / Mali-G615 MC2（SoC `mt6878`，Android 15） | `virgl` / OpenGL 4.3 Compatibility / OpenGL ES 3.1 / Mesa 25.0.7（免 Root，零回退直通） | `glmark2-es2`（800×600）实测 **39～98 FPS，Score 83**；容器内 `dd` 256 MiB 同步连续写入 **389 MB/s** |
 
 > [!TIP]
 > 可在容器内安装基准工具跑分验收：`apt install -y glmark2-es2` 后执行 `glmark2-es2 --size 800x600`。Redmi K70（Adreno 740）实测较纯 CPU 软渲染（`llvmpipe`）提升 **5～8 倍**，GPU 加速收益显著。
+>
+> Mali 侧：Mali-G615 MC2（Valhall 架构，Android 15）已实测一次通过 VirGL 直通，无需软渲染回退；仅当其他老旧 Mali 驱动 `eglinfo -B` 无法命中 `virgl` 时，再按 HANDOFF.md 第 3.6 节回退 `llvmpipe`。
 
 下一步：[03. 构建 KDE Plasma 6 桌面](./03-kde-plasma.md)

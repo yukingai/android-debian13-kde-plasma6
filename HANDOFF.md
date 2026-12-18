@@ -5,13 +5,14 @@
 
 ---
 
-## 1. 移交背景与双设备已验证基线
+## 1. 移交背景与三设备已验证基线
 
 - **本地 Git 仓库**：`D:\agent-workspace\2026\12\16`（`main` 分支；后台 CLI 子任务禁止执行 `git commit/push/reset`，由主控复核后按用户要求提交）。
-- **参考基线设备（双设备已验证，免 Root）**：
+- **参考基线设备（三设备已验证，免 Root）**：
   - Xiaomi Pad 5 Pro（`M2105K81AC`，board `kona`）/ Snapdragon 870 / Adreno 650 / HyperOS 1.0（`V816`，Android 13）；
-  - Redmi K70（`23113RKC6C`，board `kalama`）/ Snapdragon 8 Gen 2 / **Adreno 740** / HyperOS（**Android 14**），`glmark2-es2` 实测 **93～156 FPS，Score 124**。
-- **已验证结果**：Debian 13 `trixie` (aarch64) + KDE Plasma 6.3.6 (`startplasma-x11` + `kwin_x11` + BreezeDark) + VirGL（Adreno 650 / Adreno 740 均为 `virgl` / OpenGL 4.3 / GLES 3.2）+ xrdp/x11vnc（Windows `mstsc` 直连）。
+  - Redmi K70（`23113RKC6C`，board `kalama`）/ Snapdragon 8 Gen 2 / **Adreno 740** / HyperOS（**Android 14**），`glmark2-es2` 实测 **93～156 FPS，Score 124**；
+  - vivo `V2506A`（SoC `mt6878`）/ **ARM Mali-G615 MC2** / **Android 15**：免 Root，VirGL 零回退直通（OpenGL 4.3 Compatibility / OpenGL ES 3.1 / Mesa 25.0.7），`glmark2-es2 --size 800x600` 实测 **39～98 FPS，Score 83**；容器内 `dd` 256 MiB 同步连续写入 **389 MB/s**。
+- **已验证结果**：Debian 13 `trixie` (aarch64) + KDE Plasma 6.3.6 (`startplasma-x11` + `kwin_x11` + BreezeDark) + VirGL（Adreno 650 / Adreno 740 / Mali-G615 MC2 均为 `virgl`，OpenGL 4.3，GLES 3.2 / 3.1）+ xrdp/x11vnc（Windows `mstsc` 直连）。
 
 ### 文件索引（与最新仓库 100% 一致；无已删除的 `doc/` 目录）
 
@@ -58,7 +59,7 @@
 5. 所有脚本直接复用 scripts/ 现成脚本，不要重写；.sh 单行、零 \ 续行符、LF 换行；
    严守第 5 节 Top 12 硬约束与第 6 节安全红线；
 6. 长耗时安装（apt / proot-distro install）严禁短间隔轮询，用长间隔等待或通知式确认。
-新设备基线可能与小米平板 5 Pro / Redmi K70 不同，凡 GPU 非 Adreno（如 Mali）先看第 3 节渲染回退项再动手。
+新设备基线可能与小米平板 5 Pro / Redmi K70 / vivo V2506A 不同，凡 GPU 非 Adreno（如 Mali）先看第 3 节渲染回退项再动手。
 ```
 
 ---
@@ -121,7 +122,7 @@ adb shell 'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file
 
 ### 3.6 非 Adreno（Mali）GPU 回退策略
 
-- `virgl_test_server_android` + `GALLIUM_DRIVER=virpipe` 在 Adreno（Vulkan-GLES 桥）验证通过；Mali 设备可能不可用或渲染异常：`eglinfo -B` 若看不到 `virgl`，回退软渲染——删去 `GALLIUM_DRIVER=virpipe` / `MESA_*_OVERRIDE`（接受 `llvmpipe`，性能下降但稳定）；
+- `virgl_test_server_android` + `GALLIUM_DRIVER=virpipe` 在 Adreno（Vulkan-GLES 桥）验证通过；Mali 侧 **Mali-G615 MC2（Valhall 架构，Android 15）已实测一次通过 VirGL 直通（`virgl` / OpenGL 4.3 Compatibility / GLES 3.1 / Mesa 25.0.7），无需软渲染回退**；仅当其他老旧 Mali 驱动 `eglinfo -B` 无法命中 `virgl` 时，再回退软渲染——删去 `GALLIUM_DRIVER=virpipe` / `MESA_*_OVERRIDE`（接受 `llvmpipe`，性能下降但稳定）；
 - KWin 侧 `KWIN_COMPOSE=N` + `QT_QUICK_BACKEND=software` 与 GPU 无关，**无论什么 GPU 都保留**；
 - 验证一律用 `eglinfo -B`，**禁用 `glxinfo -B`**（`virpipe` 下报 `BadMatch (X_GetImage)`）。
 
