@@ -158,6 +158,16 @@ qdbus6 org.kde.KWin /KWin org.kde.KWin.slotAddDesktop
 rofi -show window -theme dark
 ```
 
+### 1. 「任务视图」入口与固定到任务栏
+
+`scripts/debian/setup-taskview.sh` 注册的 `任务视图` 入口位于 KDE 开始菜单的 **「系统（System）」分类**下，图标已统一为双重叠窗口 `Icon=window-duplicate`（替代原先不直观的 `view-close`）。
+
+固定到任务栏的方式：点击左下角开始菜单 → 搜索 `任务视图`（或进入「系统」分类）→ 右键选择 **「固定到任务管理器（Pin to Task Manager）」**。
+
+### 2. Debian 13 `rofi 1.7.5` 主题语法变更
+
+Debian 13 自带的 `rofi 1.7.5` 已废弃 `configuration { theme: "Arc-Dark"; }` 写法，启动会弹窗报错 `The option: configuration { theme: "Arc-Dark"; } is deprecated`。必须将 `@theme "Arc-Dark"` 移至 `configuration { ... }` 块之外（`scripts/debian/setup-taskview.sh` 已同步修正）。
+
 > [!TIP]
 > 多虚拟桌面配合 RDP 远程办公尤其好用：桌面 1 放浏览器查资料、桌面 2 放 WPS/ONLYOFFICE 写文档，任务栏 Pager 一键横向切换，交互习惯与 Win11 完全一致。
 

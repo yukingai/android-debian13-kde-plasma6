@@ -19,7 +19,7 @@
 | **KDE 稳定性双保险** | `kwinrc` 禁用 GLX 合成 + `KWIN_COMPOSE=N` + `QT_QUICK_BACKEND=software` | 彻底消灭 KWin 崩溃与黑屏，同时保留应用层 VirGL GPU 加速 |
 | **锁屏与时区** | 禁用 `kscreenlockerrc` 与 `powerdevilrc` 自动锁屏 + `TZ=Asia/Shanghai` | 避免 `proot` 下 PAM 锁屏无法解锁死循环，时间与物理机同步 |
 | **代理策略** | 直接用 Android 物理机本机代理软件（Clash / FlClash / v2rayNG 的 VPN/TUN 模式） | 容器内所有应用零配置真全局透明代理，详见「五、容器网络模型与代理方案」 |
-| **Office 字体** | 从 Windows `C:\Windows\Fonts\` 批量导入 30 个办公字体并 `fc-cache -fv` | 彻底消除 WPS / ONLYOFFICE 缺失宋体、黑体、Wingdings、Symbol 弹窗 |
+| **Office 字体** | 从 Windows `C:\Windows\Fonts\` 批量导入 30 个办公字体并 `fc-cache -fv` | 彻底消除 WPS 缺失宋体、黑体、Wingdings、Symbol 弹窗 |
 | **文件双向互通** | `/sdcard/LinuxWorkspace` + 家目录软链接 + Dolphin `user-places.xbel` 书签 | Android 与 Debian 零复制读写同一份笔记与文档 |
 | **RDP 远程桌面** | Termux 侧 `setsid nohup` 拉起 `x11vnc :5900` + `xrdp :3389`（`libvnc.so`） | 绕开 `proot` PAM 限制，保留 GPU 画面，兼容 Windows `mstsc` |
 | **RDP 中文剪贴板** | Windows 端 `watch_clipboard.py` 轮询 + 容器内 `set-kde-clipboard` 经 DBus 写 Klipper | 绕开 RFB 3.8 Latin-1 协议限制，UTF-8 中文无损自动同步 |
@@ -34,8 +34,7 @@
 | **KDE Plasma 6.3.6** | `apt install kde-plasma-desktop kwin-x11 konsole dolphin` | ✅ 稳定 | 需禁用 KWin GLX 合成与锁屏 |
 | **Chromium**（默认浏览器） | `apt install chromium chromium-l10n` | ✅ 稳定 | 需 `--no-sandbox --disable-dev-shm-usage`；B 站视频正常；已注册三处联动默认浏览器 |
 | **Gemini 独立窗口** | `chromium --app=https://gemini.google.com` | ✅ 稳定 | PWA 模式无地址栏，桌面入口直开 |
-| **ONLYOFFICE 10.0** | 官方 ARM64 `.deb` | ✅ 稳定 | 需 `--no-sandbox --disable-dev-shm-usage --disable-gpu-sandbox` |
-| **WPS Office 365 (12.1)** | 官方 ARM64 `.deb`（浏览器下载） | ✅ 稳定 | `libm.so.6` 一行修复 + 导入 Windows 字体后排版体验极佳 |
+| **WPS Office 365 (12.1)**（唯一 Office） | 官方 ARM64 `.deb`（浏览器下载） | ✅ 稳定 | `libm.so.6` 一行修复 + 导入 Windows 字体后排版体验极佳 |
 | **Obsidian 1.15** | 官方 GitHub `arm64.tar.gz` | ✅ 稳定 | 类 Typora Live Preview；需 `--no-sandbox --disable-dev-shm-usage` |
 | **Antigravity 2.0 App (`v2.41+`)** | 官网 Linux ARM64 `.tar.gz` | ✅ 稳定 | 需 `--no-sandbox --disable-dev-shm-usage`；勿装旧版 `antigravity-debian` 1.x IDE |
 | **LibreOffice (GTK3)** | `apt install libreoffice libreoffice-gtk3 libreoffice-l10n-zh-cn` | ✅ 稳定 | 设 `SAL_USE_VCLPLUGIN=gtk3` + `notebookbar.ui` 现代选项卡 |
@@ -56,7 +55,7 @@
 3. **试图在容器启动脚本中写死局域网代理 IP 与端口**
    - **教训**：一旦局域网代理的 IP/端口变动，所有 `.sh` 脚本与配置文件都要逐一修改，维护繁琐且极易遗漏。**正解是直接使用 Android 物理机本机代理软件的 VPN/TUN 模式**（详见「五」），容器内零配置真全局透明代理；脚本级代理仅保留 `adb reverse` 一次性场景。
 4. **试图为平板用 ADB 安装官方「PC 级 WPS」APK**
-   - **教训**：小米官方 PC 级 WPS（`com.xiaomi.wpslauncher`）绑定小米平板 6 系列及更新机型的澎湃 OS 底层 PC 引擎框架与白名单，小米平板 5 Pro 无可用独立 APK；直接在 Debian 13 容器内安装原生 Linux ARM64 版 WPS 365 + ONLYOFFICE 才是正解。
+   - **教训**：小米官方 PC 级 WPS（`com.xiaomi.wpslauncher`）绑定小米平板 6 系列及更新机型的澎湃 OS 底层 PC 引擎框架与白名单，小米平板 5 Pro 无可用独立 APK；直接在 Debian 13 容器内安装原生 Linux ARM64 版 WPS 365（唯一使用的 Office 办公软件）才是正解。
 5. **尝试探测 WPS 公开 CDN 历史直链**
    - **教训**：金山公开 CDN 的 ARM64 历史直链现已全部返回 `403/404`，需通过官方下载页或信创渠道获取 `.deb` 后离线安装。
 6. **安装 `btop` 做系统监控**
@@ -76,7 +75,7 @@
 | 6 | `glxinfo -B` 报 `X Error: BadMatch (X_GetImage)` | Termux-X11 + `virpipe` 在 GLX 路径存在 `X_GetImage` 限制 | 使用 `eglinfo -B` 验证 GPU（正确显示 `virgl (Adreno (TM) 650/740)`） |
 | 7 | KDE 启动后黑屏 + 连续弹出 `KWin 意外关闭` | `kwin_x11` 在 VirGL 上开启 GLX 合成触发驱动不稳定检测并崩溃 | `kwinrc` 设 `Enabled=false`、`OpenGLIsUnsafe=true`，启动变量加 `KWIN_COMPOSE=N` 与 `QT_QUICK_BACKEND=software` |
 | 8 | KDE 超时锁屏后输入密码永远提示「解锁失败」 | `kscreenlocker_greet` 调用 `unix_chkpwd` 需要真实 `setuid root` 读 `/etc/shadow`，`proot` 下恒失败 | `kscreenlockerrc` 彻底禁用自动锁屏（`Autolock=false`、`Timeout=0`），交由 Android 物理机锁屏 |
-| 9 | ONLYOFFICE / Chromium / Obsidian / Antigravity 点击菜单图标无反应 | Electron / CEF 沙箱在无 Root `proot` 下缺少内核 namespace 权限，且 DE 优先读系统级 `.desktop` | 同步给系统级与用户级 `.desktop` 加上 `--no-sandbox --disable-dev-shm-usage`（ONLYOFFICE 额外加 `--disable-gpu-sandbox`） |
+| 9 | Chromium / Obsidian / Antigravity 点击菜单图标无反应 | Electron / CEF 沙箱在无 Root `proot` 下缺少内核 namespace 权限，且 DE 优先读系统级 `.desktop` | 同步给系统级与用户级 `.desktop` 加上 `--no-sandbox --disable-dev-shm-usage` |
 | 10 | 容器内系统时间比物理机慢 8 小时 | Debian 最小化镜像默认为 UTC 时区 | 软链 `/usr/share/zoneinfo/Asia/Shanghai` 到 `/etc/localtime` 并在启动脚本加 `TZ=Asia/Shanghai` |
 | 11 | 浏览器播放视频有画面无声音（标签页小喇叭亮） | `pulseaudio` 的 `--exit-idle-time=600` 导致 10 分钟空闲后自动退出，或 TCP 模块缺 `auth-anonymous=1` | 改为 `--exit-idle-time=-1` 永不超时退出并显式加 `auth-anonymous=1` |
 | 12 | 容器内启动的 `x11vnc` / `xrdp` 退出 SSH 后瞬间消失 | `proot-distro login` 的 `--kill-on-exit` 会清理子进程 | 在 Termux 宿主侧通过 `setsid nohup proot-distro login ... -- exec` 独立拉起，并 `--bind` X11 套接字 |
@@ -87,6 +86,8 @@
 | 17 | RDP 连接后从 Windows 复制中文粘贴到 KDE 全部丢失/乱码 | ① `xrdp (libvnc.so) → x11vnc` 走老版 RFB 3.8 Latin-1 剪贴板协议，天然过滤中文；② 容器内常驻 `xclip` 会被 `proot --kill-on-exit` 杀死 | 放弃 VNC 剪贴板通道：Windows 端 `watch_clipboard.py` 每 1 秒监听 + 容器内 `set-kde-clipboard` 经 DBus 写入常驻 KDE Klipper，UTF-8 中文无损（详见 05 篇第 4 节） |
 | 18 | Antigravity 2.0 新建项目后文件树一直为空不刷新 | `inotify` 在 `proot` 下不可用，文件变更监听失效 | 重启一次 Antigravity 即恢复正常；养成建库后重启的习惯 |
 | 19 | `Termux:Widget` 桌面小部件不显示脚本 | ① `Termux:Widget` 与 Termux 主程序非同一 F-Droid 签名；② 未授予「后台弹窗」与「悬浮窗」权限 | 从同一渠道（F-Droid）安装同签名版本，并在系统设置中开启后台弹窗 + 悬浮窗双权限 |
+| 20 | `mstsc` 连接后弹窗 `Connection Log`：`VNC tcp connected` → `VNC security level is 2` → `VNC password failed` → `Error connecting to user session` | `/tmp/x11vnc.log` 报 `Couldn't read password file: /home/paduser/.vnc/passwd`：要么密码文件未生成，要么在 Termux 宿主侧执行 `x11vnc -storepasswd ~/.vnc/passwd` 时 `~` 被外层 Termux Shell 提前展开为 `/data/data/com.termux/files/home/.vnc/passwd`，容器内依旧为空 | 用容器内绝对路径重新生成密码：`proot-distro login debian --user paduser -- x11vnc -storepasswd /home/paduser/.vnc/passwd`（密码仅前 8 位有效，建议 6~8 位），`ls -la /home/paduser/.vnc/passwd` 确认约 8 字节后无需重启 `xrdp`，直接 `mstsc` 重连即秒进桌面（详见 05 篇第 5 节） |
+| 21 | 启动 `rofi` 弹窗报 `The option: configuration { theme: "Arc-Dark"; } is deprecated` | Debian 13 自带的 `rofi 1.7.5` 已废弃在 `configuration { ... }` 块内写 `theme:` 的旧语法 | 将 `@theme "Arc-Dark"` 移至 `configuration { ... }` 块之外（`scripts/debian/setup-taskview.sh` 已修正） |
 
 ---
 

@@ -18,9 +18,12 @@
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y x11vnc xrdp
 
 # 为 x11vnc 设置独立连接密码（按提示交互输入，不要明文写入脚本）
-mkdir -p ~/.vnc
-x11vnc -storepasswd ~/.vnc/passwd
-chmod 600 ~/.vnc/passwd
+# 注意：必须显式使用容器内绝对路径，切勿写 `~`——若从 Termux 宿主侧执行
+# `proot-distro login ... -- x11vnc -storepasswd ~/.vnc/passwd`，`~` 会被外层
+# Termux Shell 提前展开为 /data/data/com.termux/files/home/.vnc/passwd，容器内依旧为空
+mkdir -p /home/paduser/.vnc
+x11vnc -storepasswd /home/paduser/.vnc/passwd
+chmod 600 /home/paduser/.vnc/passwd
 
 # 确保 xrdp 运行目录存在
 sudo mkdir -p /var/run/xrdp && sudo chmod 777 /var/run/xrdp
@@ -50,7 +53,7 @@ export LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8
 
 # ② -noshm 改走普通 XGetImage 抓屏（免疫 MIT-SHM BadMatch），-xrandr resize 跟随分辨率变化
 x11vnc -display :0 -rfbport 5900 -localhost -noshm -xrandr resize \
-  -rfbauth ~/.vnc/passwd -forever -shared
+  -rfbauth /home/paduser/.vnc/passwd -forever -shared
 ```
 
 `-noshm` 抓屏路径不依赖共享内存段，横竖屏来回切换也不再崩溃；`-xrandr resize` 使 VNC 分辨率实时跟随 Termux-X11 输出尺寸，避免 RDP 画面拉伸变形。
@@ -118,7 +121,37 @@ python scripts/windows/watch_clipboard.py
 
 启动时弹窗提供一键操作：以 `redirectclipboard:i:0` 配置窗口化拉起 `mstsc`（阻止 RDP 自身占用/回写剪贴板，避免双向覆盖），并每 1 秒零开销监听 Windows 剪贴板变化，检测到新内容即自动经 adb 推送到容器 Klipper。全程无临时文件、零磁盘缓存垃圾，中文与 emoji 均无损同步。
 
-## 5. 为什么 RDP 无声、手机喇叭有声
+## 5. 常见问题排查：`mstsc` 弹窗 `VNC password failed`
+
+**现象**：`mstsc` 连接 `127.0.0.1:13389` 后弹出 `Connection Log` 窗口，依次显示：
+
+```
+VNC tcp connected
+VNC security level is 2
+VNC password failed
+Error connecting to user session
+```
+
+**根因**：查看 `/tmp/x11vnc.log` 可见 `Couldn't read password file: /home/paduser/.vnc/passwd`，即 `x11vnc` 的 `-rfbauth` 密码文件不存在。常见原因有二：
+
+1. 尚未在容器内生成 `/home/paduser/.vnc/passwd`；
+2. 在 Termux 宿主侧执行 `proot-distro login debian --user paduser -- x11vnc -storepasswd ~/.vnc/passwd` 时，`~/.vnc/passwd` 被**外层 Termux Shell 提前展开**为 `/data/data/com.termux/files/home/.vnc/passwd`，容器内 `/home/paduser/.vnc/` 依然为空。
+
+**修复**：必须显式指定容器内绝对路径（切勿在外层使用 `~`）：
+
+```bash
+proot-distro login debian --user paduser -- x11vnc -storepasswd /home/paduser/.vnc/passwd
+```
+
+按提示输入两次访问密码（VNC 标准协议仅识别前 **8 位**，建议设 6~8 位）并确认保存，然后确认文件存在：
+
+```bash
+ls -la /home/paduser/.vnc/passwd   # 约占 8 字节
+```
+
+无需重启 `xrdp`，直接重新用 `mstsc` 连接并输入同一密码即可秒进桌面。
+
+## 6. 为什么 RDP 无声、手机喇叭有声
 
 **VNC（RFB）协议只传画面与输入，不传音频**：`xrdp + x11vnc` 方案下 `mstsc` 端天然无声。容器内应用的音频由 PulseAudio 经 TCP 直达 Termux 宿主的 PulseAudio，最终从**平板/手机物理扬声器**播出——这是架构使然而非故障。
 

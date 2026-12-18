@@ -21,7 +21,7 @@
 | `docs/01-requirements.md` | Termux、Termux-X11 安装，高分屏 Scaled 缩放 150%~175%，外部指针捕获，ADB 通道 |
 | `docs/02-debian-gpu.md` | 容器部署、Debian 13 换源与 ca-certificates 修复、免密 sudo、时区、GPU 验收 |
 | `docs/03-kde-plasma.md` | 直接装 KDE Plasma 6、禁 KWin GLX 合成、禁 proot 锁屏死循环、一键启停 |
-| `docs/04-apps-and-fonts.md` | Chromium / ONLYOFFICE / WPS 365 / Obsidian（`--no-sandbox`）、Windows 字体导入、`/sdcard` 书签 |
+| `docs/04-apps-and-fonts.md` | Chromium / WPS 365（唯一 Office）/ Obsidian（`--no-sandbox`）、Windows 字体导入、`/sdcard` 书签 |
 | `docs/05-remote-desktop.md` | xrdp + x11vnc 绕开 proot PAM，USB `13389` / Wi-Fi `3389` 直连 |
 | `docs/06-lessons-and-pitfalls.md` | 有效方法沉淀、ARM64 软件矩阵、12 个真实大坑根因 |
 | `scripts/termux/start-linux.sh` | 一键启动 VirGL + PulseAudio TCP :4713 + Termux-X11 :0 + KDE Plasma 6 |
@@ -36,9 +36,8 @@
 | `scripts/debian/set-kde-clipboard` | KDE Klipper 剪贴板同步辅助 |
 | `scripts/windows/push_winfonts.py` | 从 Windows `C:\Windows\Fonts\` 提取 30 个办公字体推送到平板（支持 `--host termux-adb`） |
 | `scripts/windows/watch_clipboard.py` | Windows 侧监听剪贴板变化并推送（跨端剪贴板自动同步，窗口化运行） |
-| `scripts/windows/sync_clipboard.ps1` | Windows 剪贴板同步 PowerShell 辅助脚本 |
 
-全部 11 个脚本：`start-linux.sh`、`stop-linux.sh`、`start-rdp.sh`、`stop-rdp.sh`、`setup-shortcuts.sh`、`setup-kde-plasma.sh`、`setup-sdcard-links.sh`、`setup-fcitx5.sh`、`setup-taskview.sh`、`set-kde-clipboard`、`push_winfonts.py`，外加 Windows 侧 `watch_clipboard.py` / `sync_clipboard.ps1`。
+全部 11 个脚本：`start-linux.sh`、`stop-linux.sh`、`start-rdp.sh`、`stop-rdp.sh`、`setup-shortcuts.sh`、`setup-kde-plasma.sh`、`setup-sdcard-links.sh`、`setup-fcitx5.sh`、`setup-taskview.sh`、`set-kde-clipboard`、`push_winfonts.py`，外加 Windows 侧 `watch_clipboard.py`。
 
 ---
 
@@ -203,7 +202,7 @@ Termux 侧 `bash scripts/termux/start-linux.sh`（后台脱离启动：VirGL + P
 3. **`.sh` 单行、零 `\` 续行符、LF 换行**：跨端复制在 `\` 后引入尾随空格/CRLF 会报 `command not found` 直接退 shell。
 4. **KWin 稳定性三件套不可省**：`kwinrc` 禁 GLX 合成（`Enabled=false` + `OpenGLIsUnsafe=true`）+ `KWIN_COMPOSE=N` + `QT_QUICK_BACKEND=software`。GPU 验证只用 `eglinfo -B`，禁用 `glxinfo -B`。
 5. **禁用 KDE 锁屏**：`kscreenlockerrc` 设 `Autolock=false`、`Timeout=0`（`powerdevilrc` 同步禁自动休眠）。proot 下 `unix_chkpwd` 无 setuid，锁屏后永远「解锁失败」死循环。
-6. **Electron/CEF 全加 `--no-sandbox --disable-dev-shm-usage`**（ONLYOFFICE 额外 `--disable-gpu-sandbox`）；系统级与用户级 `.desktop` 都要改。Obsidian 只发 `arm64.tar.gz`。
+6. **Electron/CEF 全加 `--no-sandbox --disable-dev-shm-usage`**；系统级与用户级 `.desktop` 都要改。Obsidian 只发 `arm64.tar.gz`。Office 只装 WPS 365 一款。
 7. **`x11vnc`/`xrdp` 必须由 Termux 宿主侧拉起**：容器内启动受 `proot-distro login --kill-on-exit` 清理，SSH 断开即消失。用 `start-rdp.sh`（`setsid nohup` 独立拉起 + `--bind` X11 套接字），勿在容器内手起。
 8. **PulseAudio 永不空闲退出**：TCP 模块必须 `auth-anonymous=1` + `--exit-idle-time=-1`，否则浏览器 10 分钟后无声。RDP 端口用 `adb forward tcp:13389 tcp:3389`（Windows 本机 3389 被 mstsc 服务占用）。
 9. **Termux 首次装 `openssh` 必先 `pkg upgrade`**（防 `libcrypto.so.4` 缺失），缺主机密钥补 `ssh-keygen -A`；**Debian 13 换源必先删 `/etc/apt/sources.list.d/debian.sources`** 再写清华源。
@@ -222,6 +221,6 @@ Termux 侧 `bash scripts/termux/start-linux.sh`（后台脱离启动：VirGL + P
 - **长耗时任务**：`proot-distro install`、`apt install kde-plasma-desktop` 动辄数十分钟，**严禁短间隔轮询**——用长间隔等待/完成通知式确认，不空转烧配额。
 - **严禁提交**（`.gitignore` 已覆盖，勿手滑 `git add -f`）：
   - `macOS 配置 _ UniXNU.html`（本地参考 HTML）；
-  - 任何 `*.deb`（WPS / ONLYOFFICE 等大体积安装包）；
+  - 任何 `*.deb`（WPS 等大体积安装包）；
   - 任何明文密码、临时 `askpass` 脚本、凭据文件。
 - **Git 红线**：后台 `cospan-spark-delegation` CLI 严禁执行 `git commit` / `git push` / `git reset` / `git clean`；如新设备复现产生新适配记录，由主控复核无敏感信息（无局域网 IP、设备序列号、明文密码）后再按用户指示提交并推送至 GitHub 主仓。

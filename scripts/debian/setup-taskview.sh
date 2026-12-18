@@ -15,12 +15,12 @@ apt-get clean
 mkdir -p "${TARGET_HOME}/.config/rofi"
 cat > "${TARGET_HOME}/.config/rofi/config.rasi" <<'EOF'
 configuration {
-    theme: "Arc-Dark";
     icon-theme: "Papirus-Dark";
     show-icons: true;
     display-window: "任务视图";
     window-format: "[桌面 {w}]  {c}  —  {t}";
 }
+@theme "Arc-Dark"
 EOF
 
 # 2. command-line helpers
@@ -46,7 +46,7 @@ cat > "${TARGET_HOME}/.local/share/applications/task-view.desktop" <<'EOF'
 Type=Application
 Name=任务视图
 Exec=/usr/local/bin/task-view
-Icon=view-close
+Icon=window-duplicate
 Terminal=false
 Categories=System;
 EOF
