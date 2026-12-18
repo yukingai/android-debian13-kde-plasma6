@@ -1,5 +1,7 @@
 # 4. 生产力软件、Windows 字体与存储互通
 
+> **简体中文** · [English](en/04-apps-and-fonts.md)
+
 本页整理在 Debian 13 ARM64（`aarch64`）+ KDE Plasma 6 容器中**经过实测验证可用**的核心生产力软件部署方法、Windows 办公字体导入流程，以及平板 Android `/sdcard` 零复制双向文件互通方案。**Office 办公软件统一只使用 WPS Office 365 一款**，不再引入其他 Office 套件。
 
 ## 已验证可用软件总览

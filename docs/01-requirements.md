@@ -1,5 +1,7 @@
 # 1. 前置条件与宿主配置
 
+> **简体中文** · [English](en/01-requirements.md)
+
 本页说明在免 Root Android 平板上构建 Debian 13 + KDE Plasma 6 桌面所需的宿主软件、关键显示/输入设置以及可选的 PC 端 ADB 辅助通道。
 
 ## 硬件与系统要求
@@ -10,7 +12,7 @@
 | GPU | Adreno / 支持 Vulkan 或 OpenGL ES 3.x | 默认启用 `virglrenderer-android` 硬件加速 |
 | 可用内存 | ≥ 6 GB（容器可用 ≥ 5 GB） | KDE Plasma 6 + Chromium + WPS/Obsidian 并发约占 2.5～3.5 GB |
 | 可用存储 | ≥ 15 GB | Debian 13 + KDE Plasma 6 + 全套办公软件与字体实测约占 6～8 GB |
-| 宿主系统 | Android 12+ / HyperOS / MIUI | 需关闭 Termux 的后台省电限制，防止容器进程被系统清理 |
+| 宿主系统 | Android 12+ / HyperOS / MIUI / OriginOS | 需关闭 Termux 的后台省电限制，防止容器进程被系统清理 |
 
 ## 1. 安装宿主应用
 
@@ -55,7 +57,7 @@ Android 平板普遍为 2K/2.5K 高分屏，Linux 下 GTK、Qt、Electron 应用
 
 | 设置项 | 推荐值 | 作用 |
 | :--- | :--- | :--- |
-| `Display resolution mode` | **`Scaled`** | 启用宿主级统一缩放，KDE、WPS、ONLYOFFICE、Chromium 100% 同步放大 |
+| `Display resolution mode` | **`Scaled`** | 启用宿主级统一缩放，KDE、WPS 365、Chromium 100% 同步放大 |
 | `Display scale` | **`150%` ～ `175%`** | 适配 2560×1600 平板屏幕（实测逻辑分辨率约 `1424×785`，触控与键鼠均舒适） |
 | `Capture external pointer when possible` | **开启** | 解决 Android 外接鼠标右键默认变成“返回键”的问题，使其成为真正的桌面右键菜单 |
 | `Touchscreen input mode` | `Direct touch` 或 `Simulated touchpad` | 纯触控时双指轻点即可呼出右键菜单 |
@@ -78,15 +80,28 @@ adb shell settings put global settings_enable_monitor_phantom_procs false
 无需每次打开 Termux 手敲命令，直接在手机桌面点击图标启停桌面：
 
 1. 从 **F-Droid** 安装 **`Termux:Widget`**（必须与 Termux **同签名**，即同为 F-Droid 版；Play 版与 F-Droid 版签名不同会互相不可见）；
-2. 在 Termux 中执行仓库脚本 [`scripts/termux/setup-shortcuts.sh`](../scripts/termux/setup-shortcuts.sh)，自动在 `~/.shortcuts/` 下创建四个中文快捷方式：
-   - `启动KDE桌面`（调用 `start-linux.sh`）
-   - `关闭KDE桌面`（调用 `stop-linux.sh`）
-   - `开启RDP远程`（调用 `start-rdp.sh`）
-   - `关闭RDP远程`（调用 `stop-rdp.sh`）
-3. 长按桌面空白处 → 添加 **Termux:Widget** 小部件 → 把四个快捷方式钉到桌面即可一键启停。
+2. 在 Termux 中执行仓库脚本 [`scripts/termux/setup-shortcuts.sh`](../scripts/termux/setup-shortcuts.sh)，自动在 `~/.shortcuts/` 下创建 4 个带序号的中文快捷方式：
+   - `1-启动KDE桌面`（调用 `start-linux.sh`）
+   - `2-开启RDP远程`（调用 `start-rdp.sh`，**内置自动保活 `sshd`**，ADB 断连后远程通道不掉线）
+   - `3-关闭KDE桌面`（调用 `stop-linux.sh`）
+   - `4-关闭RDP远程`（调用 `stop-rdp.sh`）
+3. 长按桌面空白处 → 添加 **Termux:Widget** 小部件 → 把 4 个带序号按钮钉到桌面即可一键启停。
 
 > [!IMPORTANT]
 > **HyperOS / MIUI 必须为 `Termux:Widget` 开启两项权限**：①「后台弹出界面」；②「显示在其他应用的上层 / 悬浮窗」。缺任一项，点击桌面图标时脚本静默无响应。
+
+## 3.7 国产 ROM 后台限制与悬浮窗权限（ADB 一键放开，含 vivo OriginOS 实测入口）
+
+**vivo OriginOS（vivo Y500（V2506A）实测）** 图形界面入口：「设置 → 电池 → 后台耗电管理 → **允许后台高耗电**」，将 Termux、Termux-X11、Termux:Widget 三件全部设为允许；HyperOS / MIUI 则在「自启动管理 + 省电策略」中同样放开。
+
+若不想逐项点设置，可在已授权 ADB 的电脑端一条命令同时完成 **电池白名单 + 后台运行（`RUN_ANY_IN_BACKGROUND`）+ 悬浮窗（`SYSTEM_ALERT_WINDOW`）** 三项放开：
+
+```bash
+adb shell 'for p in com.termux com.termux.x11 com.termux.widget; do dumpsys deviceidle whitelist +$p; appops set $p RUN_ANY_IN_BACKGROUND allow; appops set $p SYSTEM_ALERT_WINDOW allow; done'
+```
+
+> [!TIP]
+> 该命令与 3.5 节的幽灵进程放宽互补：幽灵进程放宽解决 `Signal 9` 强杀，本节解决省电清理与桌面图标静默无响应。vivo Y500（V2506A）实测两者叠加后 KDE 桌面切后台零闪退。
 
 ## 4. 可选：通过 USB ADB 开启 PC 端 SSH 与代理通道
 

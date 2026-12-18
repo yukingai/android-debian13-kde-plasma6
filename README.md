@@ -4,118 +4,120 @@
 
 # Android Debian 13 + KDE Plasma 6
 
-免 Root 在 Android 手机/平板上零弯路部署 Debian 13 (`trixie`) + KDE Plasma 6 + VirGL GPU 硬件加速桌面与 Windows RDP 远程办公环境。
+No-root Debian 13 (`trixie`) + KDE Plasma 6 + VirGL hardware-accelerated GPU desktop & Windows RDP workspace on Android smartphones and tablets.
+
+**English** · [简体中文](README_zh_CN.md)
 
 [![Debian](https://img.shields.io/badge/Debian-13%20trixie-A81D33?style=flat-square&logo=debian&logoColor=white)](https://www.debian.org/releases/trixie/)
 [![KDE Plasma](https://img.shields.io/badge/KDE%20Plasma-6.3.6-1D99F3?style=flat-square&logo=kde&logoColor=white)](https://kde.org/plasma-desktop/)
-[![GPU](https://img.shields.io/badge/GPU-VirGL%20%28Adreno%20%26%20Mali%29-4C1D3A?style=flat-square)](#三设备实测基线)
-[![Android](https://img.shields.io/badge/Android-13%20--%2015%20%28No%20Root%29-3DDC84?style=flat-square&logo=android&logoColor=white)](#三设备实测基线)
+[![GPU](https://img.shields.io/badge/GPU-VirGL%20%28Adreno%20%26%20Mali%29-4C1D3A?style=flat-square)](#verified-devices)
+[![Android](https://img.shields.io/badge/Android-13%20--%2015%20%28No%20Root%29-3DDC84?style=flat-square&logo=android&logoColor=white)](#verified-devices)
 [![License](https://img.shields.io/badge/License-MIT-yellow?style=flat-square)](LICENSE)
 
-[核心特性](#核心特性) · [实测基线](#三设备实测基线) · [实机预览](#实机预览) · [快速开始](#快速开始) · [完整文档](#文档目录) · [脚本清单](#脚本清单)
+[Features](#features) · [Verified Devices](#verified-devices) · [Screenshots](#screenshots) · [Quick Start](#quick-start) · [Documentation](#documentation) · [Scripts](#scripts)
 
 </div>
 
-<p align="center"><img alt="Debian 13 KDE Plasma 6 桌面实机预览" src="assets/images/hero-desktop.png" width="92%"></p>
+<p align="center"><img alt="Debian 13 KDE Plasma 6 Desktop Preview" src="assets/images/hero-desktop.png" width="92%"></p>
 
-## 核心特性
+## Features
 
-- **免 Root 部署**：全程基于 Termux + proot-distro（Debian 13 `trixie` ARM64）+ Termux-X11，不动引导、不刷机，HyperOS / OriginOS 均实测通过。
-- **VirGL GPU 硬件加速**：`virglrenderer-android` + `GALLIUM_DRIVER=virpipe`，Adreno 与 Mali 双架构实测通过（OpenGL 4.3 / GLES 3.2），拒绝 llvmpipe 软渲染。
-- **KDE Plasma 6 稳定运行**：直接从 Plasma 6.3.6 起步，禁用 KWin GLX 合成防崩溃、禁用 `proot` 锁屏死循环，防崩防锁屏。
-- **统一生产力套件**：WPS 365（唯一 Office）+ Obsidian Markdown 知识库 + Chromium 桌面级浏览器。
-- **Windows 30 字体 + `/sdcard` 互通**：一键推送 30 个办公字体，`/sdcard` 与 `~/共享工作区` 零复制双向读写。
-- **USB / Wi-Fi RDP 远程桌面**：`xrdp` + `x11vnc` 共享 `:0` 会话，Windows `mstsc` 直连，自动中文剪贴板同步。
-- **Termux:Widget 一键按钮**：带序号的桌面中文快捷图标，一键启停桌面与远程服务。
+- **No-root deployment**: everything runs on Termux + proot-distro (Debian 13 `trixie` ARM64) + Termux-X11 — no bootloader changes, no flashing. Verified on HyperOS / OriginOS devices.
+- **VirGL GPU hardware acceleration**: `virglrenderer-android` + `GALLIUM_DRIVER=virpipe`, verified on both Adreno and Mali GPUs (OpenGL 4.3 / GLES 3.2). No llvmpipe software rendering fallback.
+- **KDE Plasma 6 out of the box**: starts directly from Plasma 6.3.6, with KWin GLX compositing disabled to prevent crashes and the `proot` lock-screen loop neutralized.
+- **Unified productivity suite**: WPS 365 (the only Office suite) + Obsidian Markdown knowledge base + Chromium desktop-grade browser.
+- **30 Windows fonts + `/sdcard` interop**: push 30 office fonts in one command; zero-copy two-way read/write between `/sdcard` and `~/共享工作区` (shared workspace).
+- **USB / Wi-Fi RDP remote desktop**: `xrdp` + `x11vnc` share the `:0` session, so Windows `mstsc` connects directly with automatic Chinese clipboard sync.
+- **Termux:Widget one-tap buttons**: numbered Chinese shortcut icons on the home screen to start/stop the desktop and remote services.
 
-## 三设备实测基线
+## Verified Devices
 
-| 设备 | 型号 / SoC | GPU | 宿主系统 | VirGL 验收结果 |
+| Device | Model / SoC | GPU | Host system | VirGL acceptance result |
 | :--- | :--- | :--- | :--- | :--- |
-| Xiaomi Pad 5 Pro | `M2105K81AC` · `kona` / Snapdragon 870 | Adreno 650 | HyperOS 1.0 · Android 13（免 Root） | `virgl` OpenGL 4.3 / GLES 3.2 |
-| Redmi K70 | `23113RKC6C` · `kalama` / Snapdragon 8 Gen 2 | Adreno 740 | HyperOS · Android 14（免 Root） | `virgl`，`glmark2-es2` 93～156 FPS，Score 124 |
-| vivo `V2506A` | `mt6878` | ARM Mali-G615 MC2 | OriginOS · Android 15（免 Root） | `virgl`（零回退），`glmark2-es2` 39～98 FPS，**Score 83**，256 MiB 同步写入 **389 MB/s** |
+| Xiaomi Pad 5 Pro | `M2105K81AC` · `kona` / Snapdragon 870 | Adreno 650 | HyperOS 1.0 · Android 13 (no root) | `virgl` OpenGL 4.3 / GLES 3.2 |
+| Redmi K70 | `23113RKC6C` · `kalama` / Snapdragon 8 Gen 2 | Adreno 740 | HyperOS · Android 14 (no root) | `virgl`, `glmark2-es2` 93–156 FPS, Score 124 |
+| vivo Y500 (`V2506A`) | `mt6878` | ARM Mali-G615 MC2 | OriginOS · Android 15 (no root) | `virgl` (zero fallback), `glmark2-es2` 39–98 FPS, **Score 83**, 256 MiB sync write **389 MB/s** |
 
-**三设备共用实测规格：**
+**Shared verified configuration across all three devices:**
 
-| 项目 | 实测规格 |
+| Item | Verified configuration |
 | :--- | :--- |
-| 容器发行版 | Debian GNU/Linux 13（`trixie`，`aarch64`） |
-| 图形加速 | `virglrenderer-android` + `GALLIUM_DRIVER=virpipe`（OpenGL 4.3 / OpenGL ES 3.2） |
-| 桌面环境 | KDE Plasma 6.3.6（`startplasma-x11` + `kwin_x11` + `BreezeDark` + `Papirus-Dark`） |
-| 远程桌面 | `xrdp` + `x11vnc`（共享 `:0` 会话，兼容 Windows `mstsc`） |
+| Container distro | Debian GNU/Linux 13 (`trixie`, `aarch64`) |
+| Graphics acceleration | `virglrenderer-android` + `GALLIUM_DRIVER=virpipe` (OpenGL 4.3 / OpenGL ES 3.2) |
+| Desktop environment | KDE Plasma 6.3.6 (`startplasma-x11` + `kwin_x11` + `BreezeDark` + `Papirus-Dark`) |
+| Remote desktop | `xrdp` + `x11vnc` (shared `:0` session, compatible with Windows `mstsc`) |
 
-## 实机预览
+## Screenshots
 
-| 全中文 KDE 6 菜单 | WPS 365 与共享工作区 | htop + VirGL + xrdp 运行态 |
+| Fully localized KDE 6 menu | WPS 365 & shared workspace | htop + VirGL + xrdp runtime |
 | :---: | :---: | :---: |
-| <img alt="全中文 KDE 6 菜单" src="assets/images/kde-menu.png" width="100%"> | <img alt="WPS 365 与共享工作区" src="assets/images/wps-office.png" width="100%"> | <img alt="htop + VirGL + xrdp 运行态" src="assets/images/htop-virgl.png" width="100%"> |
+| <img alt="Fully localized KDE 6 menu" src="assets/images/kde-menu.png" width="100%"> | <img alt="WPS 365 & shared workspace" src="assets/images/wps-office.png" width="100%"> | <img alt="htop + VirGL + xrdp runtime" src="assets/images/htop-virgl.png" width="100%"> |
 
-## 架构概览
+## Architecture
 
 ```mermaid
 flowchart LR
-  A["Android 宿主 (HyperOS / OriginOS / Termux)"] --> B["Termux-X11 :0 (硬件 Scaled 缩放 + 外部指针捕获)"]
-  A --> C["virgl_test_server_android (Adreno / Mali GPU 渲染桥接)"]
-  A --> D["PulseAudio TCP :4713 (音频回环)"]
+  A["Android host (HyperOS / OriginOS / Termux)"] --> B["Termux-X11 :0 (hardware Scaled scaling + external pointer capture)"]
+  A --> C["virgl_test_server_android (Adreno / Mali GPU rendering bridge)"]
+  A --> D["PulseAudio TCP :4713 (audio loopback)"]
   A --> E["proot-distro Debian 13 (aarch64)"]
   E --> F["KDE Plasma 6.3.6 (kwin_x11 + plasmashell)"]
-  F --> G["生产力套件: WPS 365 / Obsidian / Chromium"]
-  E --> H["/sdcard <-> ~/共享工作区 (零复制双向读写)"]
-  F --> I["x11vnc :5900 -> xrdp :3389 (Windows mstsc 直连)"]
+  F --> G["Productivity suite: WPS 365 / Obsidian / Chromium"]
+  E --> H["/sdcard <-> ~/shared workspace (zero-copy two-way read/write)"]
+  F --> I["x11vnc :5900 -> xrdp :3389 (direct Windows mstsc connection)"]
 ```
 
-## 快速开始
+## Quick Start
 
-> 完整细节请按顺序阅读 [文档目录](#文档目录)，以下为核心链路速览。
+> For full details, read the [Documentation](#documentation) in order. The core path at a glance:
 
-1. **宿主准备**：安装 Termux 与 Termux-X11，配置高分屏全局缩放、外部鼠标右键捕获（[docs/01](./docs/01-requirements.md)）。
-2. **容器与 GPU**：部署 Debian 13 `trixie` 容器，换源、免密 `sudo`、启动 VirGL 硬件加速并完成 GPU 验收（[docs/02](./docs/02-debian-gpu.md)）。
-3. **桌面环境**：容器内初始化 KDE Plasma 6、中文与稳定配置，一键启动（[docs/03](./docs/03-kde-plasma.md)）。
-4. **软件与互通**：安装 WPS 365 / Obsidian / Chromium，导入 Windows 字体，配置 `/sdcard` 互通（[docs/04](./docs/04-apps-and-fonts.md)）。
-5. **远程桌面**：启动 xrdp + x11vnc，Windows `mstsc` 经 USB / Wi-Fi 直连（[docs/05](./docs/05-remote-desktop.md)）。
-6. **一键按钮**：运行 `setup-shortcuts.sh` 生成 Termux:Widget 带序号中文快捷图标。
+1. **Host setup**: install Termux and Termux-X11; configure high-DPI global scaling and external mouse right-click capture ([docs/en/01](./docs/en/01-requirements.md)).
+2. **Container & GPU**: deploy the Debian 13 `trixie` container, switch mirrors, enable passwordless `sudo`, start VirGL acceleration and pass GPU acceptance ([docs/en/02](./docs/en/02-debian-gpu.md)).
+3. **Desktop environment**: initialize KDE Plasma 6, Chinese localization and stability configuration inside the container, with one-command startup ([docs/en/03](./docs/en/03-kde-plasma.md)).
+4. **Apps & interop**: install WPS 365 / Obsidian / Chromium, import Windows fonts, and configure `/sdcard` interop ([docs/en/04](./docs/en/04-apps-and-fonts.md)).
+5. **Remote desktop**: start xrdp + x11vnc; connect directly from Windows `mstsc` over USB / Wi-Fi ([docs/en/05](./docs/en/05-remote-desktop.md)).
+6. **One-tap buttons**: run `setup-shortcuts.sh` to generate numbered Termux:Widget shortcuts.
 
 ```bash
-# Termux 侧：一键启动 VirGL + PulseAudio + Termux-X11 + KDE Plasma 6
+# Termux side: one command to start VirGL + PulseAudio + Termux-X11 + KDE Plasma 6
 ./scripts/termux/start-linux.sh
 
-# 容器侧：初始化 KDE Plasma 6、中文、时区与稳定配置
+# Container side: initialize KDE Plasma 6, Chinese localization, timezone and stability settings
 ./scripts/debian/setup-kde-plasma.sh
 ```
 
-## 文档目录
+## Documentation
 
-按照从零构建到日常使用的顺序阅读：
+Read in order, from a blank device to daily use:
 
-| 章节 | 文档 | 内容概要 |
+| Chapter | Document | Summary |
 | :--- | :--- | :--- |
-| **1. 准备环境** | [01. 前置条件与宿主配置](./docs/01-requirements.md) | Termux、Termux-X11 安装，高分屏全局缩放、外部鼠标右键捕获与可选 ADB 通道 |
-| **2. 容器与 GPU** | [02. Debian 13 容器与 VirGL GPU 加速](./docs/02-debian-gpu.md) | 容器部署、Debian 13 换源与证书修复、普通用户免密 `sudo`、时区与 GPU 加速验收 |
-| **3. 桌面环境** | [03. 构建 KDE Plasma 6 桌面](./docs/03-kde-plasma.md) | 直接安装 KDE Plasma 6、禁用 KWin GLX 合成防崩溃、禁用 `proot` 锁屏死循环、一键启停脚本、Fcitx5 中文输入法、类 Win11 任务视图与多虚拟桌面 |
-| **4. 软件与互通** | [04. 生产力软件、Windows 字体与存储互通](./docs/04-apps-and-fonts.md) | Chromium、WPS 365（唯一 Office）、Obsidian 部署，`--no-sandbox` 适配，Windows 字体导入，`/sdcard` 书签 |
-| **5. 远程协助** | [05. RDP 远程桌面（xrdp + x11vnc）](./docs/05-remote-desktop.md) | 绕开 `proot` PAM 限制，保留设备 GPU 渲染，Windows `mstsc` 通过 USB / Wi-Fi 直连桌面 |
-| **6. 经验复盘** | [06. 有效方法、可用软件与踩坑复盘](./docs/06-lessons-and-pitfalls.md) | 全流程有效方案汇总、实测软件矩阵、走过的弯路与 12 个真实大坑根因解析 |
+| **1. Host setup** | [01. Requirements & host configuration](./docs/en/01-requirements.md) | Termux and Termux-X11 installation, high-DPI global scaling, external mouse right-click capture, optional ADB channel |
+| **2. Container & GPU** | [02. Debian 13 container & VirGL GPU acceleration](./docs/en/02-debian-gpu.md) | Container deployment, Debian 13 mirror switching and certificate fixes, passwordless `sudo` for regular users, timezone, GPU acceleration acceptance |
+| **3. Desktop** | [03. Building the KDE Plasma 6 desktop](./docs/en/03-kde-plasma.md) | Installing KDE Plasma 6 directly, disabling KWin GLX compositing against crashes, neutralizing the `proot` lock-screen loop, start/stop scripts, Fcitx5 Chinese input, Win11-style task view and virtual desktops |
+| **4. Apps & interop** | [04. Productivity apps, Windows fonts & storage interop](./docs/en/04-apps-and-fonts.md) | Chromium, WPS 365 (the only Office suite), Obsidian deployment, `--no-sandbox` adaptation, Windows font import, `/sdcard` bookmarks |
+| **5. Remote access** | [05. RDP remote desktop (xrdp + x11vnc)](./docs/en/05-remote-desktop.md) | Working around the `proot` PAM limits, keeping device GPU rendering, connecting from Windows `mstsc` over USB / Wi-Fi |
+| **6. Lessons learned** | [06. What works, usable software & pitfalls](./docs/en/06-lessons-and-pitfalls.md) | Summary of what works end to end, the verified software matrix, dead ends, and root-cause analysis of 12 real pitfalls |
 
-## 脚本清单
+## Scripts
 
-实测可用的自动化与启停脚本（无硬编码密码）：
+Automation and start/stop scripts verified in real use (no hard-coded credentials):
 
-| 脚本 | 用途 |
+| Script | Purpose |
 | :--- | :--- |
-| `scripts/termux/start-linux.sh` | 一键启动 VirGL + PulseAudio + Termux-X11 + KDE Plasma 6 |
-| `scripts/termux/stop-linux.sh` | 一键停止容器与后台渲染服务 |
-| `scripts/termux/start-rdp.sh` | 一键启动 x11vnc + xrdp 共享 `:0` 桌面 |
-| `scripts/termux/stop-rdp.sh` | 一键停止远程桌面服务 |
-| `scripts/termux/setup-shortcuts.sh` | 创建 Termux:Widget 桌面一键中文启停快捷图标（带序号） |
-| `scripts/debian/setup-kde-plasma.sh` | 容器内初始化 KDE Plasma 6、中文、时区与稳定配置 |
-| `scripts/debian/setup-sdcard-links.sh` | 配置 `/sdcard` 软链接与 KDE Dolphin 左侧书签 |
-| `scripts/debian/setup-fcitx5.sh` | 容器内一键部署 Fcitx5 + 智能拼音中文输入法 |
-| `scripts/debian/setup-taskview.sh` | 部署 rofi 窗口总览 + qdbus6 虚拟桌面（类 Win11 任务视图） |
-| `scripts/debian/set-kde-clipboard` | KDE Klipper 剪贴板与 Windows 剪贴板同步辅助 |
-| `scripts/windows/push_winfonts.py` | 从 Windows 提取 30 个办公字体一键推送到设备 |
-| `scripts/windows/watch_clipboard.py` | 监听 Windows 剪贴板变化并推送（跨端剪贴板同步） |
+| `scripts/termux/start-linux.sh` | Start VirGL + PulseAudio + Termux-X11 + KDE Plasma 6 in one command |
+| `scripts/termux/stop-linux.sh` | Stop the container and background rendering services in one command |
+| `scripts/termux/start-rdp.sh` | Start x11vnc + xrdp sharing the `:0` desktop |
+| `scripts/termux/stop-rdp.sh` | Stop the remote desktop services |
+| `scripts/termux/setup-shortcuts.sh` | Create numbered Chinese Termux:Widget start/stop shortcuts on the home screen |
+| `scripts/debian/setup-kde-plasma.sh` | Initialize KDE Plasma 6, Chinese localization, timezone and stability settings in the container |
+| `scripts/debian/setup-sdcard-links.sh` | Configure `/sdcard` symlinks and KDE Dolphin side bookmarks |
+| `scripts/debian/setup-fcitx5.sh` | Deploy Fcitx5 + Smart Pinyin Chinese input in the container |
+| `scripts/debian/setup-taskview.sh` | Deploy rofi window overview + qdbus6 virtual desktops (Win11-style task view) |
+| `scripts/debian/set-kde-clipboard` | Klipper-to-Windows clipboard sync helper |
+| `scripts/windows/push_winfonts.py` | Extract 30 office fonts from Windows and push them to the device |
+| `scripts/windows/watch_clipboard.py` | Watch Windows clipboard changes and push them across devices |
 
-## 许可证
+## License
 
-本项目以 [MIT License](LICENSE) 开源发布。
+This project is released under the [MIT License](LICENSE).

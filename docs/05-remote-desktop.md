@@ -1,5 +1,7 @@
 # 5. RDP 远程桌面（xrdp + x11vnc）
 
+> **简体中文** · [English](en/05-remote-desktop.md)
+
 本页说明如何在免 Root `proot` 容器中部署 **RDP 远程桌面服务**，让 Windows 电脑使用系统自带的 **「远程桌面连接（`mstsc`）」** 直接接管平板正在运行的 KDE Plasma `:0` 桌面。
 
 ## 为什么采用 `xrdp + x11vnc` 组合

@@ -1,10 +1,13 @@
 # 6. 有效方法、可用软件与踩坑复盘
 
-本页完整记录本次在双设备基线上从零构建 Debian 13 桌面容器全过程中**沉淀下来的有效方法**、**实测可用软件矩阵**，以及**走过的弯路与真实踩坑记录**，供后续复现或移植到其他 Android 设备时直接避雷。
+> **简体中文** · [English](en/06-lessons-and-pitfalls.md)
 
-**双设备基线**：
+本页完整记录本次在三设备基线上从零构建 Debian 13 桌面容器全过程中**沉淀下来的有效方法**、**实测可用软件矩阵**，以及**走过的弯路与真实踩坑记录**，供后续复现或移植到其他 Android 设备时直接避雷。
+
+**三设备基线**：
 - 小米平板 5 Pro（Snapdragon 870 / Adreno 650 / HyperOS 1.0）
 - Redmi K70（Snapdragon 8 Gen 2 / Adreno 740 / Android 14）
+- vivo Y500（V2506A）（SoC `mt6878` / Mali-G615 MC2 / OriginOS Android 15，免 Root VirGL 零回退直通，`glmark2-es2` 39～98 FPS / Score 83）
 
 ---
 
@@ -12,10 +15,10 @@
 
 | 领域 | 最终验证有效的方法 | 核心收益 |
 | :--- | :--- | :--- |
-| **桌面选型** | 跳过 Xfce，直接安装 **KDE Plasma 6（`startplasma-x11`）** | 原生现代暗黑 UI、应用网格启动台、统一配置中心，免去拼凑 Dock/启动器 |
+| **桌面选型** | 默认 Android GPU 可用，直接安装 **KDE Plasma 6（`startplasma-x11`）** | 原生现代暗黑 UI、应用网格启动台、统一配置中心，免去拼凑 Dock/启动器 |
 | **高分屏统一缩放** | 在 **Termux-X11 App 设置**开启 `Display resolution mode = Scaled`（`150%`～`175%`） | 从宿主底层统一硬件缩放，彻底终结 GTK / Qt / Electron 缩放割裂 |
 | **外接鼠标右键** | 在 Termux-X11 开启 `Capture external pointer when possible` | 鼠标右键恢复为真正的 Linux 右键菜单，不再触发 Android 返回 |
-| **GPU 硬件加速** | `virglrenderer-android` + `chmod 777 "$TMPDIR/.virgl_test"` + `GALLIUM_DRIVER=virpipe` | 实测 `virgl (Adreno (TM) 650/740)` / OpenGL 4.3 / OpenGL ES 3.2，浏览器视频与图形流畅 |
+| **GPU 硬件加速** | `virglrenderer-android` + `chmod 777 "$TMPDIR/.virgl_test"` + `GALLIUM_DRIVER=virpipe` | 实测 `virgl (Adreno (TM) 650/740)` / OpenGL 4.3 / OpenGL ES 3.2，浏览器视频与图形流畅；Mali-G615 MC2 亦零回退直通 `virgl` |
 | **KDE 稳定性双保险** | `kwinrc` 禁用 GLX 合成 + `KWIN_COMPOSE=N` + `QT_QUICK_BACKEND=software` | 彻底消灭 KWin 崩溃与黑屏，同时保留应用层 VirGL GPU 加速 |
 | **锁屏与时区** | 禁用 `kscreenlockerrc` 与 `powerdevilrc` 自动锁屏 + `TZ=Asia/Shanghai` | 避免 `proot` 下 PAM 锁屏无法解锁死循环，时间与物理机同步 |
 | **代理策略** | 直接用 Android 物理机本机代理软件（Clash / FlClash / v2rayNG 的 VPN/TUN 模式） | 容器内所有应用零配置真全局透明代理，详见「五、容器网络模型与代理方案」 |
@@ -48,17 +51,15 @@
 
 ## 三、走过的弯路复盘
 
-1. **先装 Xfce 再魔改 Plank + Rofi + Arc-Dark，最终全部推倒重装 KDE Plasma 6**
-   - **教训**：在大内存且具备 VirGL GPU 加速的现代平板上，Xfce 原生界面像旧版 Win7，即便拼凑 Plank Dock、Rofi 启动台、Whisker Menu，整体触控手感与缩放一致性依然远不如原生 **KDE Plasma 6**。**新设备应直接从 KDE Plasma 6 起步。**
-2. **误装旧版 `antigravity-debian` APT 源的 1.x IDE**
+1. **误装旧版 `antigravity-debian` APT 源的 1.x IDE**
    - **教训**：APT 源里的 1.x 包是 IDE 版而非 2.0 App，且其后端进程在 `proot` 中极易崩溃。**必须从官网下载 Linux ARM64 的 `Antigravity.tar.gz`（`v2.41+`）解压安装**，并在启动包装中加 `--no-sandbox --disable-dev-shm-usage`。
-3. **试图在容器启动脚本中写死局域网代理 IP 与端口**
+2. **试图在容器启动脚本中写死局域网代理 IP 与端口**
    - **教训**：一旦局域网代理的 IP/端口变动，所有 `.sh` 脚本与配置文件都要逐一修改，维护繁琐且极易遗漏。**正解是直接使用 Android 物理机本机代理软件的 VPN/TUN 模式**（详见「五」），容器内零配置真全局透明代理；脚本级代理仅保留 `adb reverse` 一次性场景。
-4. **试图为平板用 ADB 安装官方「PC 级 WPS」APK**
+3. **试图为平板用 ADB 安装官方「PC 级 WPS」APK**
    - **教训**：小米官方 PC 级 WPS（`com.xiaomi.wpslauncher`）绑定小米平板 6 系列及更新机型的澎湃 OS 底层 PC 引擎框架与白名单，小米平板 5 Pro 无可用独立 APK；直接在 Debian 13 容器内安装原生 Linux ARM64 版 WPS 365（唯一使用的 Office 办公软件）才是正解。
-5. **尝试探测 WPS 公开 CDN 历史直链**
+4. **尝试探测 WPS 公开 CDN 历史直链**
    - **教训**：金山公开 CDN 的 ARM64 历史直链现已全部返回 `403/404`，需通过官方下载页或信创渠道获取 `.deb` 后离线安装。
-6. **安装 `btop` 做系统监控**
+5. **安装 `btop` 做系统监控**
    - **教训**：Android SELinux 限制导致 `btop` 无法读取 `/sys/devices`，启动即报错。**直接使用 `htop`**，功能足够且零报错。
 
 ---
@@ -88,6 +89,8 @@
 | 19 | `Termux:Widget` 桌面小部件不显示脚本 | ① `Termux:Widget` 与 Termux 主程序非同一 F-Droid 签名；② 未授予「后台弹窗」与「悬浮窗」权限 | 从同一渠道（F-Droid）安装同签名版本，并在系统设置中开启后台弹窗 + 悬浮窗双权限 |
 | 20 | `mstsc` 连接后弹窗 `Connection Log`：`VNC tcp connected` → `VNC security level is 2` → `VNC password failed` → `Error connecting to user session` | `/tmp/x11vnc.log` 报 `Couldn't read password file: /home/paduser/.vnc/passwd`：要么密码文件未生成，要么在 Termux 宿主侧执行 `x11vnc -storepasswd ~/.vnc/passwd` 时 `~` 被外层 Termux Shell 提前展开为 `/data/data/com.termux/files/home/.vnc/passwd`，容器内依旧为空 | 用容器内绝对路径重新生成密码：`proot-distro login debian --user paduser -- x11vnc -storepasswd /home/paduser/.vnc/passwd`（密码仅前 8 位有效，建议 6~8 位），`ls -la /home/paduser/.vnc/passwd` 确认约 8 字节后无需重启 `xrdp`，直接 `mstsc` 重连即秒进桌面（详见 05 篇第 5 节） |
 | 21 | 启动 `rofi` 弹窗报 `The option: configuration { theme: "Arc-Dark"; } is deprecated` | Debian 13 自带的 `rofi 1.7.5` 已废弃在 `configuration { ... }` 块内写 `theme:` 的旧语法 | 将 `@theme "Arc-Dark"` 移至 `configuration { ... }` 块之外（`scripts/debian/setup-taskview.sh` 已修正） |
+| 22 | vivo Y500（V2506A）点击「任务视图」后任务栏图标**空转圈无反应**，虚拟桌面未创建 | ① Plasma 6 的 KWin DBus 已移除无参 `slotAddDesktop()`，新建虚拟桌面必须调用 `createDesktop(uint position, QString name)` 双参数签名；② 自定义 `.desktop` 入口缺 `StartupNotify=false`，启动器一直等 Startup Notification 就绪信号 | `qdbus6 org.kde.KWin /KWin org.kde.KWin.createDesktop <position> "<name>"` 双参数调用，并在「任务视图」`.desktop` 中写入 `StartupNotify=false`（`scripts/debian/setup-taskview.sh` 已修正，03 篇第 6 节同步） |
+| 23 | 容器内 `apt install papirus-icon-theme` 卡在安装阶段耗时极长，疑似挂死想中断重装 | `papirus-icon-theme` 的 `postinst` 会对 3 套图标主题（Papirus / Papirus-Dark / Papirus-Light，各含数万文件）各执行两轮 `gtk-update-icon-cache`，在 `proot` I/O 转发下天然慢 | **属正常现象，勿误杀进程**：耐心等待安装完成即可；确需提速可改装轻量主题，但 Plasma 默认 Papirus-Dark 观感最佳 |
 
 ---
 

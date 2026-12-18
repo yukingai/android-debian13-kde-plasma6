@@ -11,7 +11,7 @@
 - **参考基线设备（三设备已验证，免 Root）**：
   - Xiaomi Pad 5 Pro（`M2105K81AC`，board `kona`）/ Snapdragon 870 / Adreno 650 / HyperOS 1.0（`V816`，Android 13）；
   - Redmi K70（`23113RKC6C`，board `kalama`）/ Snapdragon 8 Gen 2 / **Adreno 740** / HyperOS（**Android 14**），`glmark2-es2` 实测 **93～156 FPS，Score 124**；
-  - vivo `V2506A`（SoC `mt6878`）/ **ARM Mali-G615 MC2** / **Android 15**：免 Root，VirGL 零回退直通（OpenGL 4.3 Compatibility / OpenGL ES 3.1 / Mesa 25.0.7），`glmark2-es2 --size 800x600` 实测 **39～98 FPS，Score 83**；容器内 `dd` 256 MiB 同步连续写入 **389 MB/s**。
+  - **vivo Y500（V2506A）**（SoC `mt6878`）/ **ARM Mali-G615 MC2** / **OriginOS（Android 15）**：免 Root，VirGL 零回退直通（OpenGL 4.3 Compatibility / OpenGL ES 3.1 / Mesa 25.0.7），`glmark2-es2 --size 800x600` 实测 **39～98 FPS，Score 83**；容器内 `dd` 256 MiB 同步连续写入 **389 MB/s**。
 - **已验证结果**：Debian 13 `trixie` (aarch64) + KDE Plasma 6.3.6 (`startplasma-x11` + `kwin_x11` + BreezeDark) + VirGL（Adreno 650 / Adreno 740 / Mali-G615 MC2 均为 `virgl`，OpenGL 4.3，GLES 3.2 / 3.1）+ xrdp/x11vnc（Windows `mstsc` 直连）。
 
 ### 文件索引（与最新仓库 100% 一致；无已删除的 `doc/` 目录）
@@ -52,14 +52,14 @@
 2. 常规文档/脚本类任务走「cospan-spark-delegation」分流（-Model sonnet → glm-5.3-flash，2000 万 tokens 配额），
    主会话只做决策与验收；
 3. 先做第 3 节「新设备接入、硬件探测与宿主前置」（含 Android 12–14 幽灵进程放宽两条 ADB 命令），
-   再按第 4 节「黄金 8 步直通路线」复现：跳过 Xfce、默认 Android GPU 可用，
-   优先跑 eglinfo -B 确认 virgl 后再装 KDE Plasma 6；
+   再按第 4 节「黄金 8 步直通路线」复现：默认 Android GPU 可用，
+   先 eglinfo -B 验 VirGL，再直接从 KDE Plasma 6 构建桌面；
 4. 网络代理优先直接使用 Android 物理机代理软件（Clash/FlClash TUN VPN，Termux 不绕过），
    严禁在任何脚本或配置文件中写死代理 IP/端口；
 5. 所有脚本直接复用 scripts/ 现成脚本，不要重写；.sh 单行、零 \ 续行符、LF 换行；
    严守第 5 节 Top 12 硬约束与第 6 节安全红线；
 6. 长耗时安装（apt / proot-distro install）严禁短间隔轮询，用长间隔等待或通知式确认。
-新设备基线可能与小米平板 5 Pro / Redmi K70 / vivo V2506A 不同，凡 GPU 非 Adreno（如 Mali）先看第 3 节渲染回退项再动手。
+新设备基线可能与小米平板 5 Pro / Redmi K70 / vivo Y500（V2506A）不同，凡 GPU 非 Adreno（如 Mali）先看第 3 节渲染回退项再动手。
 ```
 
 ---
@@ -130,14 +130,14 @@ adb shell 'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file
 
 ## 4. 黄金复现路线（8 步直通，零弯路）
 
-**铁律：跳过 Xfce、默认 Android GPU 可用、先 `eglinfo -B` 验 VirGL 再装桌面。** 不要重蹈「先 Xfce 再推倒重装」的弯路（docs/06 弯路 #1）。
+**铁律：默认 Android GPU 可用，先 `eglinfo -B` 验 VirGL 再直接从 KDE Plasma 6 构建桌面。**
 
 ### 步 1：宿主准备
 
 - F-Droid **同签名**三件套：Termux + Termux-X11 + `Termux:Widget`；`termux-setup-storage` 授权存储；
 - Termux-X11 App 设 `Scaled` 缩放（150%~175%）+ 外部指针捕获；
 - HyperOS 必须为 Termux:Widget 开「后台弹出界面」+「显示在其他应用的上层 / 悬浮窗」双权限，否则点图标无响应；
-- 执行 `bash scripts/termux/setup-shortcuts.sh` 生成 4 个中文一键桌面图标（启动KDE桌面 / 关闭KDE桌面 / 开启RDP远程 / 关闭RDP远程）。
+- 执行 `bash scripts/termux/setup-shortcuts.sh` 生成 4 个带序号中文一键桌面图标（`1-启动KDE桌面` / `2-开启RDP远程` / `3-关闭KDE桌面` / `4-关闭RDP远程`），其中 `2-开启RDP远程` 内置自动保活 `sshd`。
 
 验收：`$HOME/storage` 出现 `shared`；Termux-X11 可开空屏；`~/.shortcuts/` 含 4 个脚本。
 

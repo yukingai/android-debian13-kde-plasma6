@@ -1,5 +1,7 @@
 # 2. Debian 13 容器与 VirGL GPU 加速
 
+> **简体中文** · [English](en/02-debian-gpu.md)
+
 本页说明如何安装 Debian 13（`trixie`）ARM64 容器、解决最小化镜像的 HTTPS 证书换源问题，以及直接启用并验证 Android GPU 硬件加速。
 
 ## 1. 安装 Debian 13 容器
@@ -122,7 +124,7 @@ OpenGL ES profile version string: OpenGL ES 3.2 Mesa ...
 | :--- | :--- | :--- |
 | Xiaomi Pad 5 Pro / Adreno 650 | `virgl (Adreno (TM) 650)` / OpenGL 4.3 / GLES 3.2 | 桌面流畅，应用渲染正常 |
 | Redmi K70 / Adreno 740 | `virgl (Adreno (TM) 740)` / OpenGL 4.3 / GLES 3.2 | `glmark2-es2`（800×600）实测 Score 124：`build 117 FPS` / `texture 156 FPS` / `shading 93 FPS` / `jellyfish 135 FPS` |
-| vivo V2506A / Mali-G615 MC2（SoC `mt6878`，Android 15） | `virgl` / OpenGL 4.3 Compatibility / OpenGL ES 3.1 / Mesa 25.0.7（免 Root，零回退直通） | `glmark2-es2`（800×600）实测 **39～98 FPS，Score 83**；容器内 `dd` 256 MiB 同步连续写入 **389 MB/s** |
+| **vivo Y500（V2506A）** / Mali-G615 MC2（SoC `mt6878`，OriginOS Android 15） | `virgl` / OpenGL 4.3 Compatibility / OpenGL ES 3.1 / Mesa 25.0.7（免 Root，零回退直通） | `glmark2-es2`（800×600）实测 **39～98 FPS，Score 83**；容器内 `dd` 256 MiB 同步连续写入 **389 MB/s** |
 
 > [!TIP]
 > 可在容器内安装基准工具跑分验收：`apt install -y glmark2-es2` 后执行 `glmark2-es2 --size 800x600`。Redmi K70（Adreno 740）实测较纯 CPU 软渲染（`llvmpipe`）提升 **5～8 倍**，GPU 加速收益显著。

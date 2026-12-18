@@ -1,13 +1,14 @@
 # 3. 构建 KDE Plasma 6 桌面
 
-本页跳过 Xfce 等老旧桌面，直接在 Debian 13（`trixie`）容器中构建 **KDE Plasma 6** 现代桌面环境，并一次性处理 `proot` 下的两项核心稳定性问题（KWin GLX 合成崩溃与锁屏 PAM 死循环）。
+> **简体中文** · [English](en/03-kde-plasma.md)
+
+本页默认 Android GPU 可用（免 Root VirGL 直通，先经 02 篇 `eglinfo -B` 验证），直接在 Debian 13（`trixie`）容器中构建 **KDE Plasma 6** 现代桌面环境，并一次性处理 `proot` 下的两项核心稳定性问题（KWin GLX 合成崩溃与锁屏 PAM 死循环）。
 
 ## 为什么直接选择 KDE Plasma 6
 
 | 桌面环境 | 在 Debian 13 + proot + X11 下的表现 | 结论 |
 | :--- | :--- | :--- |
 | **KDE Plasma 6（X11）** | 现代毛玻璃底栏、应用网格/启动台、统一的系统设置与触控友好布局，支持 `startplasma-x11` | **推荐（本指南默认）** |
-| Xfce 4 | 稳定轻巧，但原生界面偏旧（类 Win7 菜单），魔改 Dock/启动台维护成本高 | 仅作极低内存设备备选 |
 | GNOME 48 | 强依赖 `systemd`、`logind` 与 Wayland，无 Root `proot` 下极易黑屏报错 | 不推荐 |
 
 ## 1. 一键安装与初始化
@@ -155,12 +156,15 @@ sudo apt install -y fcitx5 fcitx5-chinese-addons fcitx5-config-qt
 核心用法：
 
 ```bash
-# qdbus6 一键新建虚拟桌面（单行命令）
-qdbus6 org.kde.KWin /KWin org.kde.KWin.slotAddDesktop
+# qdbus6 一键新建虚拟桌面（Plasma 6 必须使用双参数 createDesktop，单行命令）
+qdbus6 org.kde.KWin /KWin org.kde.KWin.createDesktop 0 "新桌面"
 
 # rofi 呼出窗口总览（建议绑定到全局快捷键，如 Meta+W）
 rofi -show window -theme dark
 ```
+
+> [!IMPORTANT]
+> **Plasma 6 `createDesktop` 双参数签名（vivo Y500（V2506A）实测修复）**：Plasma 6 的 KWin DBus 已移除无参 `slotAddDesktop()`，新建虚拟桌面必须调用 `createDesktop(uint position, QString name)` 双参数签名（如 `createDesktop 0 "新桌面"`），单参或无参调用会静默失败。同时「任务视图」等自定义 `.desktop` 入口必须写 `StartupNotify=false`，否则点击后启动器认为程序尚未就绪，任务栏图标**空转圈无反应**。两项均已修入 [`scripts/debian/setup-taskview.sh`](../scripts/debian/setup-taskview.sh)，根因详见 06 篇坑 #22。
 
 ### 1. 「任务视图」入口与固定到任务栏
 
@@ -173,6 +177,6 @@ rofi -show window -theme dark
 Debian 13 自带的 `rofi 1.7.5` 已废弃 `configuration { theme: "Arc-Dark"; }` 写法，启动会弹窗报错 `The option: configuration { theme: "Arc-Dark"; } is deprecated`。必须将 `@theme "Arc-Dark"` 移至 `configuration { ... }` 块之外（`scripts/debian/setup-taskview.sh` 已同步修正）。
 
 > [!TIP]
-> 多虚拟桌面配合 RDP 远程办公尤其好用：桌面 1 放浏览器查资料、桌面 2 放 WPS/ONLYOFFICE 写文档，任务栏 Pager 一键横向切换，交互习惯与 Win11 完全一致。
+> 多虚拟桌面配合 RDP 远程办公尤其好用：桌面 1 放浏览器查资料、桌面 2 放 WPS 365 写文档，任务栏 Pager 一键横向切换，交互习惯与 Win11 完全一致。
 
 下一步：[04. 生产力软件、Windows 字体与存储互通](./04-apps-and-fonts.md)
