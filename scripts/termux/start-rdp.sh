@@ -5,10 +5,13 @@ export TMPDIR="${TMPDIR:-$PREFIX/tmp}"
 mkdir -p "$TMPDIR"
 pgrep -x sshd >/dev/null 2>&1 || sshd 2>/dev/null || true
 
-# Stop any previous x11vnc/xrdp instances safely without matching this shell
+# Stop any previous x11vnc/xrdp instances safely (SIGTERM then SIGKILL for stuck proot processes)
 pkill -f "[x]11vnc" 2>/dev/null || true
 pkill -f "[x]rdp" 2>/dev/null || true
-sleep 1
+sleep 0.5
+pkill -9 -f "[x]11vnc" 2>/dev/null || true
+pkill -9 -f "[x]rdp" 2>/dev/null || true
+sleep 0.5
 
 # Launch x11vnc bound to existing Termux-X11 :0 desktop (localhost:5900 only)
 setsid nohup proot-distro login debian --shared-tmp --bind "$PREFIX/tmp/.X11-unix:/tmp/.X11-unix" -- exec env LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 /usr/bin/x11vnc -display :0 -localhost -rfbport 5900 -rfbauth /home/paduser/.vnc/passwd -forever -shared -noxdamage -noshm -xrandr resize -o /tmp/x11vnc.log > /dev/null 2>&1 < /dev/null &
