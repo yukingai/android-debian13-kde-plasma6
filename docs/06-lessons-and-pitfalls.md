@@ -39,7 +39,7 @@
 | **Gemini 独立窗口** | `chromium --app=https://gemini.google.com` | ✅ 稳定 | PWA 模式无地址栏，桌面入口直开 |
 | **WPS Office 365 (12.1)**（唯一 Office） | 官方 ARM64 `.deb`（浏览器下载） | ✅ 稳定 | `libm.so.6` 一行修复 + 导入 Windows 字体后排版体验极佳 |
 | **Obsidian 1.15** | 官方 GitHub `arm64.tar.gz` | ✅ 稳定 | 类 Typora Live Preview；需 `--no-sandbox --disable-dev-shm-usage` |
-| **Antigravity 2.0 App (`v2.41+`)** | 官网 Linux ARM64 `.tar.gz` | ✅ 稳定 | 需 `--no-sandbox --disable-dev-shm-usage`；勿装旧版 `antigravity-debian` 1.x IDE |
+| **Antigravity 2.0 App (`v2.42.0`)** | 官网 Linux ARM64 `.tar.gz` | ✅ 稳定 | 需 `--no-sandbox --disable-dev-shm-usage`；解压至 `/opt/Antigravity-arm64/`；勿装旧版 `antigravity-debian` 1.x IDE |
 | **LibreOffice (GTK3)** | `apt install libreoffice libreoffice-gtk3 libreoffice-l10n-zh-cn` | ✅ 稳定 | 设 `SAL_USE_VCLPLUGIN=gtk3` + `notebookbar.ui` 现代选项卡 |
 | **VLC 3.0** | `apt install vlc` | ✅ 稳定 | 影音播放，音频走 PulseAudio 出手机扬声器 |
 | **Flameshot** | `apt install flameshot` | ✅ 稳定 | 截图标注开箱即用 |
@@ -52,7 +52,7 @@
 ## 三、走过的弯路复盘
 
 1. **误装旧版 `antigravity-debian` APT 源的 1.x IDE**
-   - **教训**：APT 源里的 1.x 包是 IDE 版而非 2.0 App，且其后端进程在 `proot` 中极易崩溃。**必须从官网下载 Linux ARM64 的 `Antigravity.tar.gz`（`v2.41+`）解压安装**，并在启动包装中加 `--no-sandbox --disable-dev-shm-usage`。
+   - **教训**：APT 源里的 1.x 包是 IDE 版而非 2.0 App，且其后端进程在 `proot` 中极易崩溃。**必须从官网下载 Linux ARM64 的 `Antigravity.tar.gz`（实测 `v2.42.0`）解压安装**，并在启动包装中加 `--no-sandbox --disable-dev-shm-usage`。
 2. **试图在容器启动脚本中写死局域网代理 IP 与端口**
    - **教训**：一旦局域网代理的 IP/端口变动，所有 `.sh` 脚本与配置文件都要逐一修改，维护繁琐且极易遗漏。**正解是直接使用 Android 物理机本机代理软件的 VPN/TUN 模式**（详见「五」），容器内零配置真全局透明代理；脚本级代理仅保留 `adb reverse` 一次性场景。
 3. **试图为平板用 ADB 安装官方「PC 级 WPS」APK**
@@ -97,6 +97,8 @@
 | 27 | `Termux:Widget` 冷启动桌面后黑屏只剩 `❌` 光标，X0 套接字已存在，但 `kde-session.log` 仍报 `$DISPLAY is not set or cannot connect to the X server.` | `Termux:Widget` 冷启动 `termux-x11`（Android ART 进程）较慢，`$TMPDIR/.X11-unix/X0` 刚出现时可能尚未完成 `listen()` 握手，仅判断套接字文件存在不够 | `scripts/termux/start-linux.sh` 已在 X0 轮询等待循环后补充 `sleep 1` 兜底，确保 `listen()` 就绪后再拉起 `startplasma-x11` |
 | 28 | 容器内执行 `x11vnc -storepasswd /home/paduser/.vnc/passwd` 后仍报 `VNC password failed`，且密码文件根本不存在 | `x11vnc -storepasswd` **不会自动创建目录**，容器内若不存在 `/home/paduser/.vnc`，密码文件写入静默失败 | 先 `mkdir -p /home/paduser/.vnc && chmod 700 /home/paduser/.vnc`，再以容器绝对路径写入 6～8 位密码并重启 `bash ~/start-rdp.sh` |
 | 29 | USB 线闪断、拔插或设备重启后，`mstsc` 突然连不上 `127.0.0.1:13389`，手动重开 RDP 也不行 | USB 闪断/重连使 ADB `transport_id` 变更并清空 Windows 侧 `adb forward tcp:13389 tcp:3389` / `8022`，端口转发不会自动恢复 | `scripts/windows/watch_clipboard.py` 已内置 ADB `transport_id` 低频跟踪与端口转发自动自愈——拉起 `mstsc` 前自动检测在线设备并补齐 `8022→8022`、`13389→3389`；运行期间检测到 `transport_id` 变更或 SSH 失败时自动重建转发并重试同步；新增参数 `--serial`、`--ssh-port`、`--adb-check-interval`、`--no-adb-forward`（纯 Wi-Fi 直连可跳过） |
+| 30 | 执行 `proot-distro remove debian` 报 `container 'debian' is busy`，反复重试仍删不掉；Termux `ps -ef` 里却看不到任何明显的 `proot` 进程 | `proot` 运行容器内进程时会伪装 `argv[0]`（在 Termux `ps -ef` 中显示为 `startplasma-x11` 等，而非 `proot`），常规 `pkill proot` 无法命中，残留的孤儿进程让 proot-distro 判定容器 busy | 查 `ps -ef` 找出 `startplasma-x11` 等残留进程并 `kill -9 <pid>` 清理孤儿进程，再执行 `proot-distro remove debian`；最后确认 `proot-distro list` 输出 `No containers are installed` |
+| 31 | Antigravity 2.0 ARM64 `.tar.gz`（`v2.42+`）按旧文档解压后找不到二进制，且 `.desktop` 图标回退为黑框终端图标 | ① 新版解压目录为 `/opt/Antigravity-arm64/`、主二进制为 `antigravity-app`（不再是 `/opt/Antigravity/antigravity`）；② 官方 `icon.png` 打包在 `resources/app.asar` 内部，磁盘上无独立图标文件 | 启动包装与 `.desktop` 统一改指向 `/opt/Antigravity-arm64/antigravity-app`；按 04 篇第 4 节用纯 Python 3 从 `app.asar` 提取 `/icon.png` 至 `/usr/local/share/icons/antigravity.png`，写好含 `Icon=` 与 `StartupNotify=false` 的 `.desktop` 后 `kbuildsycoca6` 刷新菜单缓存即恢复原生图标 |
 
 ---
 

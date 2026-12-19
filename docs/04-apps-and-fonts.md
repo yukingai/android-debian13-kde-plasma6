@@ -11,7 +11,7 @@
 | 桌面浏览器 | **Chromium**（默认浏览器） | Debian 13 官方源 `chromium` + `chromium-l10n` | `--no-sandbox --disable-dev-shm-usage`；三处联动注册为系统默认浏览器 |
 | 国产 PC 办公套件（唯一 Office） | **WPS Office 365** | 官方 ARM64 `.deb`（`12.1.2.30327`） | `libm.so.6` 一行修复 + `prome_independ` 独立组件模式 + Windows 字体 |
 | Markdown 知识库 | **Obsidian** | 官方 GitHub `arm64.tar.gz`（`1.15.1`） | `--no-sandbox --disable-dev-shm-usage`；类 Typora Live Preview 体验 |
-| AI 编程 IDE | **Antigravity 2.0 App** | 官网 Linux ARM64 `.tar.gz`（`v2.41+`） | `--no-sandbox --disable-dev-shm-usage`；勿装旧版 `antigravity-debian` 1.x IDE |
+| AI 编程 IDE | **Antigravity 2.0 App** | 官网 Linux ARM64 `.tar.gz`（实测 `v2.42.0`） | `--no-sandbox --disable-dev-shm-usage`；解压目录 `/opt/Antigravity-arm64/`；勿装旧版 `antigravity-debian` 1.x IDE |
 | 影音播放 | **VLC 3.0** | Debian 13 官方源 `vlc` | 直接可用，配合 PulseAudio 出声 |
 | 截图标注 | **Flameshot** | Debian 13 官方源 `flameshot` | 直接可用，KDE 环境下正常标注 |
 | 系统监控 | **`htop`** | Debian 13 官方源 `htop` | 替代 `btop`（后者在 Android `/sys/devices` 报错） |
@@ -125,19 +125,45 @@ Obsidian 1.15 的默认实时编辑模式提供接近 Typora Live Preview 的所
 
 ### 4.1 安装 Antigravity 2.0 App
 
-**必须从官网下载 Linux ARM64 的 `Antigravity.tar.gz`（`v2.41+`）**，解压运行。**不要误装旧版 `antigravity-debian` APT 源的 1.x 包**——那是 IDE 版而非 2.0 App，且其后端进程在 `proot` 中极易崩溃。
+**必须从官网下载 Linux ARM64 的 `Antigravity.tar.gz`（实测 `v2.42.0`）**，解压运行。**不要误装旧版 `antigravity-debian` APT 源的 1.x 包**——那是 IDE 版而非 2.0 App，且其后端进程在 `proot` 中极易崩溃。
 
 ```bash
 # 官网下载 Antigravity.tar.gz 后：
 sudo tar -xzf /tmp/Antigravity.tar.gz -C /opt/
 rm -f /tmp/Antigravity.tar.gz
+# v2.42+ 解压后实际目录为 /opt/Antigravity-arm64/，主可执行文件为 antigravity-app
+sudo ls /opt/Antigravity-arm64/
 
 # 启动包装：proot 下必须带沙箱豁免参数
 sudo tee /usr/local/bin/antigravity > /dev/null << 'EOF'
 #!/usr/bin/env bash
-exec /opt/Antigravity/antigravity --no-sandbox --disable-dev-shm-usage "$@"
+exec /opt/Antigravity-arm64/antigravity-app --no-sandbox --disable-dev-shm-usage "$@"
 EOF
 sudo chmod +x /usr/local/bin/antigravity
+```
+
+**提取官方图标并创建桌面入口（v2.42+ 必做）**：官方 `icon.png` 打包在 `resources/app.asar` 内部，不提取则 `.desktop` 找不到图标，回退为黑框终端图标。
+
+```bash
+# ① 用纯 Python 3 从 app.asar 无损提取官方 48 KB /icon.png
+sudo mkdir -p /usr/local/share/icons
+sudo python3 -c "d=open('/opt/Antigravity-arm64/resources/app.asar','rb').read(); i=d.find(b'\x89PNG'); j=d.find(b'IEND',i)+8; open('/usr/local/share/icons/antigravity.png','wb').write(d[i:j])"
+ls -la /usr/local/share/icons/antigravity.png   # 约 48 KB
+
+# ② 创建桌面入口
+cat > ~/.local/share/applications/antigravity.desktop << 'EOF'
+[Desktop Entry]
+Name=Antigravity
+Comment=Antigravity 2.0 App
+Exec=/usr/local/bin/antigravity %U
+Icon=/usr/local/share/icons/antigravity.png
+Type=Application
+Categories=Development;Utility;
+StartupNotify=false
+EOF
+
+# ③ 刷新 KDE 菜单缓存
+kbuildsycoca6
 ```
 
 > [!TIP]

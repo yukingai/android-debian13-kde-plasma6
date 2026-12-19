@@ -11,7 +11,7 @@ This page covers the deployment methods for core productivity apps **verified to
 | Desktop browser | **Chromium** (default browser) | Debian 13 official repo `chromium` + `chromium-l10n` | `--no-sandbox --disable-dev-shm-usage`; registered as system default browser in three places |
 | Chinese PC office suite (the only Office) | **WPS Office 365** | Official ARM64 `.deb` (`12.1.2.30327`) | One-line `libm.so.6` fix + `prome_independ` standalone-component mode + Windows fonts |
 | Markdown knowledge base | **Obsidian** | Official GitHub `arm64.tar.gz` (`1.15.1`) | `--no-sandbox --disable-dev-shm-usage`; Typora-like Live Preview experience |
-| AI coding IDE | **Antigravity 2.0 App** | Official site Linux ARM64 `.tar.gz` (`v2.41+`) | `--no-sandbox --disable-dev-shm-usage`; do not install the legacy `antigravity-debian` 1.x IDE |
+| AI coding IDE | **Antigravity 2.0 App** | Official site Linux ARM64 `.tar.gz` (tested `v2.42.0`) | `--no-sandbox --disable-dev-shm-usage`; extracts to `/opt/Antigravity-arm64/`; do not install the legacy `antigravity-debian` 1.x IDE |
 | Media playback | **VLC 3.0** | Debian 13 official repo `vlc` | Works out of the box; audio via PulseAudio |
 | Screenshot annotation | **Flameshot** | Debian 13 official repo `flameshot` | Works out of the box; annotates normally under KDE |
 | System monitoring | **`htop`** | Debian 13 official repo `htop` | Replaces `btop` (the latter errors on Android `/sys/devices`) |
@@ -125,19 +125,45 @@ Obsidian 1.15's default live-editing mode provides a WYSIWYG experience close to
 
 ### 4.1 Install the Antigravity 2.0 App
 
-**You must download the Linux ARM64 `Antigravity.tar.gz` (`v2.41+`) from the official website** and run it after extraction. **Do not mistakenly install the 1.x packages from the legacy `antigravity-debian` APT repo** — those are the IDE version, not the 2.0 App, and their backend processes crash easily under `proot`.
+**You must download the Linux ARM64 `Antigravity.tar.gz` (tested `v2.42.0`) from the official website** and run it after extraction. **Do not mistakenly install the 1.x packages from the legacy `antigravity-debian` APT repo** — those are the IDE version, not the 2.0 App, and their backend processes crash easily under `proot`.
 
 ```bash
 # After downloading Antigravity.tar.gz from the official site:
 sudo tar -xzf /tmp/Antigravity.tar.gz -C /opt/
 rm -f /tmp/Antigravity.tar.gz
+# v2.42+ actually extracts to /opt/Antigravity-arm64/ with the main binary named antigravity-app
+sudo ls /opt/Antigravity-arm64/
 
 # Launch wrapper: sandbox exemption flags are mandatory under proot
 sudo tee /usr/local/bin/antigravity > /dev/null << 'EOF'
 #!/usr/bin/env bash
-exec /opt/Antigravity/antigravity --no-sandbox --disable-dev-shm-usage "$@"
+exec /opt/Antigravity-arm64/antigravity-app --no-sandbox --disable-dev-shm-usage "$@"
 EOF
 sudo chmod +x /usr/local/bin/antigravity
+```
+
+**Extract the official icon and create the desktop entry (mandatory on v2.42+)**: the official `icon.png` is packed inside `resources/app.asar`; without extracting it, the `.desktop` entry cannot find the icon and falls back to a black-box terminal icon.
+
+```bash
+# ① Losslessly extract the official 48 KB /icon.png from app.asar with pure Python 3
+sudo mkdir -p /usr/local/share/icons
+sudo python3 -c "d=open('/opt/Antigravity-arm64/resources/app.asar','rb').read(); i=d.find(b'\x89PNG'); j=d.find(b'IEND',i)+8; open('/usr/local/share/icons/antigravity.png','wb').write(d[i:j])"
+ls -la /usr/local/share/icons/antigravity.png   # ~48 KB
+
+# ② Create the desktop entry
+cat > ~/.local/share/applications/antigravity.desktop << 'EOF'
+[Desktop Entry]
+Name=Antigravity
+Comment=Antigravity 2.0 App
+Exec=/usr/local/bin/antigravity %U
+Icon=/usr/local/share/icons/antigravity.png
+Type=Application
+Categories=Development;Utility;
+StartupNotify=false
+EOF
+
+# ③ Refresh the KDE menu cache
+kbuildsycoca6
 ```
 
 > [!TIP]

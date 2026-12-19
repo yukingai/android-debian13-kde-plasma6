@@ -122,7 +122,7 @@ OpenGL ES profile version string: OpenGL ES 3.2 Mesa ...
 
 | Device / GPU | Validation result | Performance |
 | :--- | :--- | :--- |
-| Xiaomi Pad 5 Pro / Adreno 650 | `virgl (Adreno (TM) 650)` / OpenGL 4.3 / GLES 3.2 | Smooth desktop, apps render normally |
+| Xiaomi Pad 5 Pro / Adreno 650 | `virgl (Adreno (TM) 650)` / OpenGL 4.3 Compatibility / OpenGL ES 3.2 / Mesa 25.0.7 | `glmark2-es2` (800×600) measured up to **173 FPS, Score 154**; in-container `dd` 256 MiB synchronous sequential write at **727 MB/s** (0.369 s) |
 | Redmi K70 / Adreno 740 | `virgl (Adreno (TM) 740)` / OpenGL 4.3 / GLES 3.2 | `glmark2-es2` (800×600) measured Score 124: `build 117 FPS` / `texture 156 FPS` / `shading 93 FPS` / `jellyfish 135 FPS` |
 | **vivo Y500 (V2506A)** / Mali-G615 MC2 (SoC `mt6878`, OriginOS Android 15) | `virgl` / OpenGL 4.3 Compatibility / OpenGL ES 3.1 / Mesa 25.0.7 (root-free, zero-fallback passthrough) | `glmark2-es2` (800×600) measured **39–98 FPS, Score 83**; in-container `dd` 256 MiB synchronous sequential write at **389 MB/s** |
 

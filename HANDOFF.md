@@ -12,7 +12,7 @@
   - **GitHub 主仓（Single Source of Truth，公开，MIT）**：`https://github.com/yukingai/android-debian13-kde-plasma6`；
   - **Gitee 自动镜像仓**：`https://gitee.com/yukingai/android-debian13-kde-plasma6`——由 GitHub Actions `.github/workflows/mirror-gitee.yml` 单向自动同步（GitHub → Gitee），**本地不做双推**，只提交 GitHub。
 - **三设备已验证基线（免 Root，覆盖高通 Adreno + 联发科 Mali，Android 13 / 14 / 15）**：
-  - Xiaomi Pad 5 Pro（`M2105K81AC`，board `kona`）/ Snapdragon 870 / Adreno 650 / HyperOS 1.0（Android 13）；
+  - Xiaomi Pad 5 Pro（`M2105K81AC`，board `kona`）/ Snapdragon 870 / Adreno 650 / HyperOS 1.0（Android 13）：`virgl (Adreno (TM) 650)` / OpenGL 4.3 Compatibility / OpenGL ES 3.2 / Mesa 25.0.7，`glmark2-es2 --size 800x600` 实测 **Score 154（各场景最高 173 FPS）**；容器内 `dd` 256 MiB 同步连续写入（`conv=fdatasync`）**727 MB/s**（0.369 s）；
   - Redmi K70（`23113RKC6C`，board `kalama`）/ Snapdragon 8 Gen 2 / **Adreno 740** / HyperOS（**Android 14**），`glmark2-es2` 实测 **93～156 FPS，Score 124**；
   - **vivo Y500（`V2506A`，board `mt6878`）/ ARM Mali-G615 MC2 / OriginOS（Android 15）**：免 Root，VirGL 零回退直通（OpenGL 4.3 Compatibility / OpenGL ES 3.1 / Mesa 25.0.7），`glmark2-es2 --size 800x600` 实测 **39～98 FPS，Score 83**；容器内 `dd` 256 MiB 同步连续写入 **389 MB/s**。
 - **已验证结果**：Debian 13 `trixie` (aarch64) + KDE Plasma 6.3.6 (`startplasma-x11` + `kwin_x11` + BreezeDark + Papirus-Dark) + VirGL（Adreno 650 / Adreno 740 / Mali-G615 MC2 均为 `virgl`，OpenGL 4.3，GLES 3.2 / 3.1）+ xrdp/x11vnc（Windows `mstsc` 直连）。
@@ -60,7 +60,7 @@
 4. 网络代理优先直接使用 Android 物理机代理软件（Clash/FlClash TUN VPN，Termux 不绕过），
    严禁在任何脚本或配置文件中写死代理 IP/端口；
 5. 所有脚本直接复用 scripts/ 现成脚本，不要重写；.sh 单行、零 \ 续行符、LF 换行；
-   严守第 5 节 Top 19 硬约束与第 6 节安全红线；
+   严守第 5 节 Top 20 硬约束与第 6 节安全红线；
 6. 长耗时安装（apt / proot-distro install，尤其步 4 的 papirus-icon-theme 双轮建缓存 20～40 分钟）
    严禁短间隔轮询，设 5～10 分钟长间隔等待或通知式确认，勿误判卡死而强杀。
 新设备基线可能与小米平板 5 Pro / Redmi K70 / vivo Y500（V2506A）不同，凡 GPU 非 Adreno（如 Mali）先看第 3 节渲染回退项再动手。
@@ -195,7 +195,7 @@ Termux 侧 `bash scripts/termux/start-linux.sh`（后台脱离启动：VirGL + P
 - **Chromium** 设默认浏览器三处联动（系统默认 + KDE 默认应用 + `.desktop`），Gemini 用 `--app=` 独立窗口；
 - **WPS 365 必做**：`mv addons/cef/libm.so.6{,.bak}`（旧 libm 冲突致 `-1002` 与新建转圈，见坑 #10）+ `prome_independ` 独立启动；
 - **Obsidian** 用 `arm64.tar.gz`（官方无 `arm64.deb`），全加 `--no-sandbox`；
-- **Antigravity 2.0 App**：下官网 Linux ARM64 `.tar.gz`，勿装 1.x IDE；新建项目后需重启一次刷新（proot 无 `inotify`）；
+- **Antigravity 2.0 App**：下官网 Linux ARM64 `.tar.gz`，勿装 1.x IDE；实际解压路径为 `/opt/Antigravity-arm64/antigravity-app`；桌面图标从 `resources/app.asar` 提取 `icon.png`（`npx asar extract` 或 `asar` CLI）写入 `.desktop` 的 `Icon=`；新建项目后需重启一次刷新（proot 无 `inotify`）；
 - 系统级按需选装：`apt install -y git python3-venv python3-pip`；
 - 其余：VLC、`htop`（**替代 `btop`**，Android 禁读 `/sys/devices`）、Flameshot。
 
@@ -212,7 +212,7 @@ Termux 侧 `bash scripts/termux/start-linux.sh`（后台脱离启动：VirGL + P
 
 ---
 
-## 5. 高危避坑速查（Top 19 硬约束）
+## 5. 高危避坑速查（Top 20 硬约束）
 
 1. **Debian 13 先装证书**：`trixie` 最小镜像无 `ca-certificates`，HTTPS 源直接 `Unable to locate package`。先用 `http://` 源装 `ca-certificates` 再切 HTTPS。
 2. **Termux 无 `/tmp`**：日志/套接字一律 `$TMPDIR`，`virgl_test_server_android > /tmp/...` 必挂。
@@ -233,6 +233,7 @@ Termux 侧 `bash scripts/termux/start-linux.sh`（后台脱离启动：VirGL + P
 17. **重启后 RDP 卡死在 `xrdp` 登录框进不去**：旧 `x11vnc` 在 proot 下失去 `:0` 后僵死且忽略 `SIGTERM`，霸占 `5900` 端口（`x11vnc.log` 报 `ListenOnTCPPort: Address already in use`），`xrdp` 连上的是僵死旧实例。修复：`start-rdp.sh`/`stop-rdp.sh` 先 `pkill -f`（SIGTERM）等 `0.5s` 再补 `pkill -9 -f`（SIGKILL）兜底，确保 `5900`/`3389` 端口彻底释放。
 18. **`x11vnc -storepasswd` 不会自动创建目录**：容器内若不存在 `/home/paduser/.vnc`，密码文件写入静默失败并报 `VNC password failed`。先 `mkdir -p /home/paduser/.vnc && chmod 700 /home/paduser/.vnc`，再以容器绝对路径写入 6～8 位密码并重启 `bash ~/start-rdp.sh`。
 19. **USB 闪断/拔插/设备重启会清空 `adb forward`**：ADB `transport_id` 变更后 Windows 侧 `13389→3389` / `8022→8022` 转发全部失效，`mstsc` 突然连不上 `127.0.0.1:13389`。用 `watch_clipboard.py` 自动自愈：拉起 `mstsc` 前检测在线设备并补齐转发，运行期间检测到 `transport_id` 变更或 SSH 失败自动重建转发并重试同步（支持 `--serial` / `--ssh-port` / `--adb-check-interval` / `--no-adb-forward`）。
+20. **`proot-distro remove debian` 报 `is busy` 删不掉**：KDE 会话残留的 `startplasma-x11` 进程仍挂在容器内。先 `pgrep -f startplasma-x11` 找到并 `kill`（必要时 `pkill -9 -f startplasma-x11`），再执行 `proot-distro remove` 即可正常删除。
 
 ---
 

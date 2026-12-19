@@ -34,7 +34,7 @@ No-root Debian 13 (`trixie`) + KDE Plasma 6 + VirGL hardware-accelerated GPU des
 
 | Device | Model / SoC | GPU | Host system | VirGL acceptance result |
 | :--- | :--- | :--- | :--- | :--- |
-| Xiaomi Pad 5 Pro | `M2105K81AC` · `kona` / Snapdragon 870 | Adreno 650 | HyperOS 1.0 · Android 13 (no root) | `virgl` OpenGL 4.3 / GLES 3.2 |
+| Xiaomi Pad 5 Pro | `M2105K81AC` · `kona` / Snapdragon 870 | Adreno 650 | HyperOS 1.0 · Android 13 (no root) | `virgl` (Adreno (TM) 650), OpenGL 4.3 Compatibility / GLES 3.2 / Mesa 25.0.7, `glmark2-es2` up to **173 FPS, Score 154**, 256 MiB sync write **727 MB/s** |
 | Redmi K70 | `23113RKC6C` · `kalama` / Snapdragon 8 Gen 2 | Adreno 740 | HyperOS · Android 14 (no root) | `virgl`, `glmark2-es2` 93–156 FPS, Score 124 |
 | vivo Y500 (`V2506A`) | `mt6878` | ARM Mali-G615 MC2 | OriginOS · Android 15 (no root) | `virgl` (zero fallback), `glmark2-es2` 39–98 FPS, **Score 83**, 256 MiB sync write **389 MB/s** |
 
