@@ -24,7 +24,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y x11vnc xrdp
 # `proot-distro login ... -- x11vnc -storepasswd ~/.vnc/passwd` from the Termux host side,
 # `~` is expanded too early by the outer Termux shell to /data/data/com.termux/files/home/.vnc/passwd,
 # leaving the path inside the container still empty
-mkdir -p /home/paduser/.vnc
+mkdir -p /home/paduser/.vnc && chmod 700 /home/paduser/.vnc
 x11vnc -storepasswd /home/paduser/.vnc/passwd
 chmod 600 /home/paduser/.vnc/passwd
 
@@ -94,6 +94,9 @@ Once `TcpTestSucceeded : True` is confirmed, press `Win + R` and run `mstsc`:
 - **Session**: `Pad KDE Desktop (:0)` selected by default
 - **Password**: the password set for `x11vnc` in step 1
 
+> [!NOTE]
+> A USB cable blip, unplug/replug, or device reboot changes the ADB `transport_id` and clears the `adb forward` rules above, leaving `mstsc` suddenly unable to reach `127.0.0.1:13389`. Launching RDP via `watch_clipboard.py` self-heals automatically (it detects online devices and restores the `8022→8022` and `13389→3389` forwards; see section 4).
+
 ### Option B: Direct Connection over the Same Wi-Fi LAN (No Cable Needed)
 
 Check the tablet's Wi-Fi IP printed by `~/start-rdp.sh` (the script's actual output is authoritative) and enter that IP directly in `mstsc` to connect.
@@ -124,6 +127,8 @@ python scripts/windows/watch_clipboard.py
 
 A dialog on startup offers one-click actions: launching `mstsc` windowed with `redirectclipboard:i:0` (blocking RDP itself from seizing/writing back the clipboard and preventing bidirectional overwrites), and listening for Windows clipboard changes every 1 second with zero overhead; any new content is automatically pushed via adb to the container's Klipper. No temp files and no disk cache litter throughout; both Chinese text and emoji sync losslessly.
 
+The script also has built-in **ADB self-healing**: it tracks the device's `transport_id` at low frequency, and before launching `mstsc` it detects online devices and restores `adb forward tcp:8022 tcp:8022` and `tcp:13389 tcp:3389`; while running, a detected `transport_id` change (USB blip, unplug/replug, device reboot) or SSH failure automatically rebuilds the forwards and retries the sync. Optional flags: `--serial <serial>` (pick a device when several are attached), `--ssh-port` (default `8022`), `--adb-check-interval` (default `5` seconds), and `--no-adb-forward` (skip ADB forward self-healing for pure Wi-Fi direct connections).
+
 ## 5. Troubleshooting: `mstsc` Shows `VNC password failed`
 
 **Symptom**: after `mstsc` connects to `127.0.0.1:13389`, a `Connection Log` window appears showing, in order:
@@ -138,11 +143,13 @@ Error connecting to user session
 **Root cause**: `/tmp/x11vnc.log` shows `Couldn't read password file: /home/paduser/.vnc/passwd`, i.e. the password file for `x11vnc`'s `-rfbauth` does not exist. Two common causes:
 
 1. `/home/paduser/.vnc/passwd` has not been generated inside the container yet;
-2. When running `proot-distro login debian --user paduser -- x11vnc -storepasswd ~/.vnc/passwd` from the Termux host side, `~/.vnc/passwd` is **expanded too early by the outer Termux shell** into `/data/data/com.termux/files/home/.vnc/passwd`, leaving `/home/paduser/.vnc/` inside the container still empty.
+2. When running `proot-distro login debian --user paduser -- x11vnc -storepasswd ~/.vnc/passwd` from the Termux host side, `~/.vnc/passwd` is **expanded too early by the outer Termux shell** into `/data/data/com.termux/files/home/.vnc/passwd`, leaving `/home/paduser/.vnc/` inside the container still empty;
+3. The `/home/paduser/.vnc` directory does not exist inside the container at all — `x11vnc -storepasswd` **does not create the directory automatically**, so the password file write fails silently.
 
-**Fix**: you must specify the absolute path inside the container explicitly (never use `~` on the outer side):
+**Fix**: create the directory first, then specify the absolute path inside the container explicitly (never use `~` on the outer side):
 
 ```bash
+mkdir -p /home/paduser/.vnc && chmod 700 /home/paduser/.vnc
 proot-distro login debian --user paduser -- x11vnc -storepasswd /home/paduser/.vnc/passwd
 ```
 
@@ -152,7 +159,7 @@ Enter the access password twice when prompted (the standard VNC protocol only ho
 ls -la /home/paduser/.vnc/passwd   # roughly 8 bytes
 ```
 
-No need to restart `xrdp` — reconnect with `mstsc` using the same password and you are on the desktop in seconds.
+Re-run `bash ~/start-rdp.sh`, then reconnect with `mstsc` using the same password and you are on the desktop in seconds.
 
 ## 6. Why RDP Is Silent but the Phone's Speaker Sounds
 

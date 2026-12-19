@@ -28,7 +28,7 @@
 | `docs/01-requirements.md` ~ `docs/06-lessons-and-pitfalls.md` | 中文文档 6 篇（宿主配置 / 容器与 GPU / KDE Plasma 6 / 应用与字体 / 远程桌面 / 经验与坑） |
 | `docs/en/01-requirements.md` ~ `docs/en/06-lessons-and-pitfalls.md` | 英文文档 6 篇（与中文一一对应） |
 | `assets/images/` | `logo.svg`、`hero-desktop.png`、`kde-menu.png`、`wps-office.png`、`htop-virgl.png`（全部已隐私脱敏并遮挡第三方商标） |
-| `scripts/termux/start-linux.sh` | 一键启动 VirGL + PulseAudio TCP :4713 + Termux-X11 :0 + KDE Plasma 6 |
+| `scripts/termux/start-linux.sh` | 一键启动 VirGL + PulseAudio TCP :4713 + Termux-X11 :0 + KDE Plasma 6（含 X0 套接字就绪轮询 + `sleep 1` 兜底，防冷启动 `listen()` 竞态黑屏） |
 | `scripts/termux/stop-linux.sh` | 一键停止容器与后台渲染服务 |
 | `scripts/termux/start-rdp.sh` | 一键启动 x11vnc :5900 + xrdp :3389 共享 :0（**内置自动保活 `sshd`**） |
 | `scripts/termux/stop-rdp.sh` | 一键停止远程桌面服务 |
@@ -39,7 +39,7 @@
 | `scripts/debian/setup-taskview.sh` | rofi 暗黑窗口总览 + 一键新建虚拟桌面（类 Win11 任务视图；含 `Icon=window-duplicate`、`rofi 1.7.5` `@theme` 修复、Plasma 6 双参数 `createDesktop` + `StartupNotify=false`） |
 | `scripts/debian/set-kde-clipboard` | KDE Klipper 剪贴板同步辅助 |
 | `scripts/windows/push_winfonts.py` | 从 Windows `C:\Windows\Fonts\` 提取 30 个办公字体推送到平板（支持 `--host termux-adb`） |
-| `scripts/windows/watch_clipboard.py` | Windows 侧监听剪贴板变化并推送（跨端剪贴板自动同步，窗口化运行） |
+| `scripts/windows/watch_clipboard.py` | Windows 侧监听剪贴板变化并推送（跨端剪贴板自动同步，窗口化运行；内置 ADB `transport_id` 跟踪与端口转发自动自愈 `8022→8022`/`13389→3389`，支持 `--serial` / `--ssh-port` / `--adb-check-interval` / `--no-adb-forward`） |
 
 明确终态：`scripts/windows/` 仅 `push_winfonts.py` 与 `watch_clipboard.py`（**已删除 `sync_clipboard.ps1`**）；无 `doc/` 目录；Office 仅保留 WPS 365；**已彻底移除 ONLYOFFICE 与 Xfce**。
 
@@ -60,7 +60,7 @@
 4. 网络代理优先直接使用 Android 物理机代理软件（Clash/FlClash TUN VPN，Termux 不绕过），
    严禁在任何脚本或配置文件中写死代理 IP/端口；
 5. 所有脚本直接复用 scripts/ 现成脚本，不要重写；.sh 单行、零 \ 续行符、LF 换行；
-   严守第 5 节 Top 17 硬约束与第 6 节安全红线；
+   严守第 5 节 Top 19 硬约束与第 6 节安全红线；
 6. 长耗时安装（apt / proot-distro install，尤其步 4 的 papirus-icon-theme 双轮建缓存 20～40 分钟）
    严禁短间隔轮询，设 5～10 分钟长间隔等待或通知式确认，勿误判卡死而强杀。
 新设备基线可能与小米平板 5 Pro / Redmi K70 / vivo Y500（V2506A）不同，凡 GPU 非 Adreno（如 Mali）先看第 3 节渲染回退项再动手。
@@ -99,13 +99,13 @@ adb shell settings put global settings_enable_monitor_phantom_procs false
 
 ### 3.3 一键 ADB 电源无限制 + 悬浮窗授权（vivo OriginOS / HyperOS 必做）
 
-防 Termux:Widget 报 `Display over other apps` 权限错误及后台强杀：
+防 Termux:Widget 报 `Display over other apps` 权限错误及后台强杀。**HyperOS 上悬浮窗是「uid 级 + 包级」双层控制，仅写包级 `appops` 会被系统重置回 `ignore`**，必须对 Termux 三件套同时写入 `--uid` 与包级双层 `allow`：
 
 ```sh
-adb shell 'for p in com.termux com.termux.x11 com.termux.widget; do dumpsys deviceidle whitelist +$p; appops set $p RUN_ANY_IN_BACKGROUND allow; appops set $p SYSTEM_ALERT_WINDOW allow; done'
+adb shell 'for p in com.termux com.termux.x11 com.termux.widget; do dumpsys deviceidle whitelist +$p; appops set $p RUN_ANY_IN_BACKGROUND allow; appops set --uid $p SYSTEM_ALERT_WINDOW allow; appops set $p SYSTEM_ALERT_WINDOW allow; done'
 ```
 
-OriginOS 图形入口补充授权：「设置 → 电池 → 后台耗电管理 → 允许后台高耗电」（对 Termux 三件套逐个开启）。
+OriginOS 图形入口补充授权：「设置 → 电池 → 后台耗电管理 → 允许后台高耗电」（对 Termux 三件套逐个开启）；HyperOS 图形入口补充授权：「设置 → 应用设置 → 应用管理 → Termux → 权限管理 → 开启『显示悬浮窗』与『后台弹出界面』」。
 
 ### 3.4 HyperOS 安装受限 App 的替代通道
 
@@ -201,10 +201,10 @@ Termux 侧 `bash scripts/termux/start-linux.sh`（后台脱离启动：VirGL + P
 
 ### 步 8：RDP 远程桌面 + 自动中文剪贴板
 
-- 容器内执行 **`x11vnc -storepasswd /home/paduser/.vnc/passwd`** 设访问口令——**严禁在外层 Termux Shell 直接 `~`，路径会提前展开到 Termux 家目录致容器内读不到报 `VNC password failed`**；VNC 密码最多 8 位（超长仅取前 8 位）；
+- 容器内先 `mkdir -p /home/paduser/.vnc && chmod 700 /home/paduser/.vnc`（`x11vnc -storepasswd` 不自动建目录），再执行 **`x11vnc -storepasswd /home/paduser/.vnc/passwd`** 设访问口令——**严禁在外层 Termux Shell 直接 `~`，路径会提前展开到 Termux 家目录致容器内读不到报 `VNC password failed`**；VNC 密码最多 8 位（超长仅取前 8 位）；
 - Termux 侧 `bash scripts/termux/start-rdp.sh`（已含 `-noshm -xrandr resize`，防旋转崩溃；自动保活 `sshd`）；
-- Windows 侧 `adb forward tcp:13389 tcp:3389`，`mstsc` 连 `127.0.0.1:13389`；
-- 部署 `scripts/debian/set-kde-clipboard` + Windows 侧窗口化运行 `watch_clipboard.py` 实现自动中文剪贴板同步（VNC RFB 3.8 天然过滤中文，见坑 #11）。
+- Windows 侧 `adb forward tcp:13389 tcp:3389`，`mstsc` 连 `127.0.0.1:13389`（USB 闪断/重启会清空转发，用 `watch_clipboard.py` 自动自愈）；
+- 部署 `scripts/debian/set-kde-clipboard` + Windows 侧窗口化运行 `watch_clipboard.py` 实现自动中文剪贴板同步（VNC RFB 3.8 天然过滤中文，见坑 #11）；多设备用 `--serial` 指定，纯 Wi-Fi 直连可加 `--no-adb-forward` 跳过 ADB 转发自愈。
 
 验收：PowerShell `Test-NetConnection 127.0.0.1 -Port 13389` = **True**；`mstsc` 看到同一 :0 GPU 桌面；Windows 复制中文 → Klipper 可粘贴。
 
@@ -212,7 +212,7 @@ Termux 侧 `bash scripts/termux/start-linux.sh`（后台脱离启动：VirGL + P
 
 ---
 
-## 5. 高危避坑速查（Top 17 硬约束）
+## 5. 高危避坑速查（Top 19 硬约束）
 
 1. **Debian 13 先装证书**：`trixie` 最小镜像无 `ca-certificates`，HTTPS 源直接 `Unable to locate package`。先用 `http://` 源装 `ca-certificates` 再切 HTTPS。
 2. **Termux 无 `/tmp`**：日志/套接字一律 `$TMPDIR`，`virgl_test_server_android > /tmp/...` 必挂。
@@ -229,8 +229,10 @@ Termux 侧 `bash scripts/termux/start-linux.sh`（后台脱离启动：VirGL + P
 13. **`x11vnc -storepasswd` 必须传容器绝对路径 `/home/paduser/.vnc/passwd`**：在外层 Termux Shell 用 `~` 会提前展开致 `VNC password failed`；且 VNC 密码仅识别前 8 位。
 14. **`rofi 1.7.5` 的 `@theme "Arc-Dark"` 必须写在 `configuration { ... }` 块外**（块内不生效）；Plasma 6 `createDesktop` DBus 需传 2 参数 `(position, name)`（旧 1 参数调用报错），且新建 `.desktop` 需加 `StartupNotify=false` 防点击空转圈。
 15. **`papirus-icon-theme.postinst` 在 proot 下会执行两轮 `gtk-update-icon-cache`（耗时 20～40 分钟），属正常构建勿强杀**；Termux 三件套需用 ADB 放开 `SYSTEM_ALERT_WINDOW` 与 `deviceidle whitelist`（见第 3.3 节一键命令），否则 Widget 报悬浮窗权限错误 / 后台被杀。
-16. **Widget 重启后 Termux-X11 黑屏只剩 `❌` 光标**：`Termux:Widget` 启动子进程不自动导出 `TMPDIR`，`termux-x11 :0` 建不出 `$PREFIX/tmp/.X11-unix/X0` 套接字，容器内 `--shared-tmp` 找不到 X0（`kde-session.log` 报 `$DISPLAY is not set or cannot connect to the X server.`）。修复：启动脚本开头强制 `export PREFIX`/`export TMPDIR` + `mkdir -p "$TMPDIR"`，清理旧 `.X0-lock`/`.X11-unix/X0`，并循环等待 X0 套接字就绪后再拉 `startplasma-x11`（`start-linux.sh` 已内置）。
+16. **Widget 重启后 Termux-X11 黑屏只剩 `❌` 光标**：`Termux:Widget` 启动子进程不自动导出 `TMPDIR`，`termux-x11 :0` 建不出 `$PREFIX/tmp/.X11-unix/X0` 套接字，容器内 `--shared-tmp` 找不到 X0（`kde-session.log` 报 `$DISPLAY is not set or cannot connect to the X server.`）。修复：启动脚本开头强制 `export PREFIX`/`export TMPDIR` + `mkdir -p "$TMPDIR"`，清理旧 `.X0-lock`/`.X11-unix/X0`，并循环等待 X0 套接字就绪后再拉 `startplasma-x11`（`start-linux.sh` 已内置）；**冷启动下 `termux-x11`（ART 进程）较慢，X0 刚出现时可能尚未完成 `listen()` 握手**，轮询循环后已补 `sleep 1` 兜底再拉桌面。
 17. **重启后 RDP 卡死在 `xrdp` 登录框进不去**：旧 `x11vnc` 在 proot 下失去 `:0` 后僵死且忽略 `SIGTERM`，霸占 `5900` 端口（`x11vnc.log` 报 `ListenOnTCPPort: Address already in use`），`xrdp` 连上的是僵死旧实例。修复：`start-rdp.sh`/`stop-rdp.sh` 先 `pkill -f`（SIGTERM）等 `0.5s` 再补 `pkill -9 -f`（SIGKILL）兜底，确保 `5900`/`3389` 端口彻底释放。
+18. **`x11vnc -storepasswd` 不会自动创建目录**：容器内若不存在 `/home/paduser/.vnc`，密码文件写入静默失败并报 `VNC password failed`。先 `mkdir -p /home/paduser/.vnc && chmod 700 /home/paduser/.vnc`，再以容器绝对路径写入 6～8 位密码并重启 `bash ~/start-rdp.sh`。
+19. **USB 闪断/拔插/设备重启会清空 `adb forward`**：ADB `transport_id` 变更后 Windows 侧 `13389→3389` / `8022→8022` 转发全部失效，`mstsc` 突然连不上 `127.0.0.1:13389`。用 `watch_clipboard.py` 自动自愈：拉起 `mstsc` 前检测在线设备并补齐转发，运行期间检测到 `transport_id` 变更或 SSH 失败自动重建转发并重试同步（支持 `--serial` / `--ssh-port` / `--adb-check-interval` / `--no-adb-forward`）。
 
 ---
 

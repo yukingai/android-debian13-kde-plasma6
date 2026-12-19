@@ -11,6 +11,13 @@ Usage:
     python watch_clipboard.py --no-popup     # watch without popup
     python watch_clipboard.py --launch-rdp   # popup + launch mstsc w/o clipboard
     python watch_clipboard.py --once         # one-shot sync, for testing
+    python watch_clipboard.py --no-adb-forward   # disable ADB auto port forwarding
+
+When ADB forwarding is enabled (default for host `termux-adb` or an RDP address
+of `127.0.0.1:<port>` / `localhost:<port>`), the script tracks the device's
+`transport_id` via low-frequency `adb devices -l` polling and automatically
+(re)establishes `adb forward` rules for SSH (8022) and RDP (3389), so a USB
+reconnect self-heals without user intervention.
 """
 
 import argparse
@@ -145,6 +152,141 @@ def sync_text(text: str, host: str, user: str) -> bool:
     return True
 
 
+def ts() -> str:
+    """Timestamped log prefix helper."""
+    return f"[{time.strftime('%H:%M:%S')}]"
+
+
+def parse_rdp_local_port(rdp_addr: str) -> int:
+    """Extract the local RDP port from an address like `127.0.0.1:13389`.
+
+    No port component defaults to the standard RDP port 3389.
+    """
+    _, _, port_part = rdp_addr.rpartition(":")
+    try:
+        return int(port_part)
+    except ValueError:
+        return 3389
+
+
+def parse_adb_devices(output: str) -> list[tuple[str, str]]:
+    """Parse `adb devices -l` output into (serial, transport_id) pairs.
+
+    Only lines whose state column is exactly `device` (online) are returned.
+    A missing `transport_id:` field falls back to an empty string.
+    """
+    result: list[tuple[str, str]] = []
+    for line in output.splitlines():
+        line = line.strip()
+        if not line or line.startswith("List of devices attached"):
+            continue
+        parts = line.split()
+        if len(parts) < 2 or parts[1] != "device":
+            continue
+        serial = parts[0]
+        transport_id = ""
+        for part in parts[2:]:
+            if part.startswith("transport_id:"):
+                transport_id = part.split(":", 1)[1]
+                break
+        result.append((serial, transport_id))
+    return result
+
+
+_ADB_MISSING_WARNED = False
+
+
+def _warn_adb_missing() -> None:
+    """Print the 'adb not available' hint once, not on every check."""
+    global _ADB_MISSING_WARNED
+    if not _ADB_MISSING_WARNED:
+        _ADB_MISSING_WARNED = True
+        print(f"{ts()} adb not found or failed to run; ADB port forwarding "
+              f"keep-alive disabled (is adb on PATH and a device connected?)",
+              file=sys.stderr, flush=True)
+
+
+def ensure_adb_forwards(serial: str | None,
+                        ssh_local_port: int,
+                        rdp_local_port: int,
+                        last_transport_id: str | None,
+                        force_check: bool = False) -> tuple[str | None, bool]:
+    """Track the ADB device transport_id and keep adb forward rules alive.
+
+    Returns (current_transport_id, device_online). Never raises: any adb
+    failure degrades to a warning and the main loop keeps running.
+    """
+    try:
+        proc = subprocess.run(["adb", "devices", "-l"],
+                              capture_output=True, timeout=5, text=True)
+        if proc.returncode != 0:
+            _warn_adb_missing()
+            return (last_transport_id, False)
+        output = proc.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        _warn_adb_missing()
+        return (last_transport_id, False)
+
+    devices = parse_adb_devices(output)
+    if not devices:
+        return (None, False)
+
+    # Pick the target device: the requested serial, else the first online one.
+    if serial is not None:
+        target = next(((s, t) for s, t in devices if s == serial), None)
+        if target is None:
+            print(f"{ts()} Device '{serial}' not online "
+                  f"(online: {[s for s, _ in devices]})", file=sys.stderr, flush=True)
+            return (None, False)
+    else:
+        target = devices[0]
+        if len(devices) > 1:
+            print(f"{ts()} Warning: multiple online devices detected "
+                  f"({[s for s, _ in devices]}); using '{target[0]}'. "
+                  f"Use --serial to pick one explicitly.", file=sys.stderr, flush=True)
+
+    target_serial, current_tid = target
+
+    if current_tid != last_transport_id:
+        print(f"{ts()} transport_id changed: "
+              f"{last_transport_id if last_transport_id is not None else '(none)'} -> {current_tid}",
+              flush=True)
+
+    # Only touch adb when something actually changed, or when forced.
+    if force_check or last_transport_id is None or current_tid != last_transport_id:
+        wanted = [(ssh_local_port, 8022), (rdp_local_port, 3389)]
+        existing = ""
+        try:
+            proc = subprocess.run(["adb", "-s", target_serial, "forward", "--list"],
+                                  capture_output=True, timeout=5, text=True)
+            if proc.returncode == 0:
+                existing = proc.stdout
+        except (OSError, subprocess.TimeoutExpired):
+            pass  # forward --list failure just means we (re)add below
+        restored: list[str] = []
+        for local, remote in wanted:
+            if f"tcp:{local}" not in existing:
+                try:
+                    proc = subprocess.run(
+                        ["adb", "-s", target_serial,
+                         "forward", f"tcp:{local}", f"tcp:{remote}"],
+                        capture_output=True, timeout=5, text=True)
+                    if proc.returncode == 0:
+                        restored.append(f"tcp:{local}->tcp:{remote}")
+                    else:
+                        err = (proc.stderr or "").strip()
+                        print(f"{ts()} adb forward tcp:{local} failed: {err[:200]}",
+                              file=sys.stderr, flush=True)
+                except (OSError, subprocess.TimeoutExpired) as exc:
+                    print(f"{ts()} adb forward tcp:{local} error: {exc}",
+                          file=sys.stderr, flush=True)
+        if restored:
+            print(f"{ts()} Device '{target_serial}' (transport_id={current_tid}): "
+                  f"ensured/restore adb forwards: {', '.join(restored)}", flush=True)
+
+    return (current_tid, True)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Watch Windows clipboard and sync UTF-8 text to Debian KDE Klipper.")
@@ -160,10 +302,29 @@ def main() -> int:
                         help="Launch mstsc with clipboard redirection disabled")
     parser.add_argument("--once", action="store_true",
                         help="Sync the current clipboard once and exit (for testing)")
+    parser.add_argument("--serial", default=None,
+                        help="ADB device serial (default: auto-pick the first 'device' state device)")
+    parser.add_argument("--ssh-port", type=int, default=8022,
+                        help="Local port forwarded to Termux sshd 8022 (default: 8022)")
+    parser.add_argument("--adb-check-interval", type=float, default=5.0,
+                        help="Seconds between low-frequency transport_id checks (default: 5.0)")
+    parser.add_argument("--no-adb-forward", action="store_true",
+                        help="Disable automatic ADB port forwarding (e.g. pure Wi-Fi direct mode)")
     args = parser.parse_args()
 
     rdp_file: Path | None = None
     launch = args.launch_rdp
+
+    # ADB forwarding is enabled when not disabled AND the host/rdp address
+    # indicates a loopback (adb-forwarded) setup.
+    rdp_local_port = parse_rdp_local_port(args.rdp_addr)
+    adb_enabled = (not args.no_adb_forward) and (
+        args.host == "termux-adb"
+        or args.rdp_addr.startswith("127.0.0.1:")
+        or args.rdp_addr.startswith("localhost:")
+    )
+    last_transport_id: str | None = None
+    last_adb_check = 0.0
 
     if not args.no_popup:
         choice = popup_ask()
@@ -176,6 +337,19 @@ def main() -> int:
             return 0
 
     try:
+        # Establish ADB forwards BEFORE launching mstsc so 127.0.0.1:<rdp_port>
+        # and <ssh_port> are already live when mstsc connects.
+        if adb_enabled:
+            last_transport_id, online = ensure_adb_forwards(
+                args.serial, args.ssh_port, rdp_local_port,
+                last_transport_id, force_check=True)
+            if online:
+                print(f"{ts()} ADB forwards ready (ssh tcp:{args.ssh_port}->8022, "
+                      f"rdp tcp:{rdp_local_port}->3389)", flush=True)
+            else:
+                print(f"{ts()} No online ADB device yet; will keep checking every "
+                      f"{args.adb_check_interval:g}s", file=sys.stderr, flush=True)
+
         if launch:
             rdp_file = build_rdp_file(args.rdp_addr)
             launch_mstsc(rdp_file)
@@ -186,14 +360,30 @@ def main() -> int:
         print(f"[{time.strftime('%H:%M:%S')}] Watching clipboard every "
               f"{args.interval:g}s -> {args.user}@{args.host} (Ctrl+C to quit)", flush=True)
         while True:
+            if adb_enabled and (time.monotonic() - last_adb_check) >= args.adb_check_interval:
+                last_adb_check = time.monotonic()
+                last_transport_id, _ = ensure_adb_forwards(
+                    args.serial, args.ssh_port, rdp_local_port, last_transport_id)
             text = read_clipboard_text()
             if text:
                 digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
                 if digest != last_hash:
                     last_hash = digest
                     if not sync_text(text, args.host, args.user):
-                        # Reset so the same content is retried on the next poll.
-                        last_hash = None
+                        if adb_enabled:
+                            # SSH failure often means forwards died with a USB
+                            # reconnect; force a check and retry once.
+                            last_transport_id, online = ensure_adb_forwards(
+                                args.serial, args.ssh_port, rdp_local_port,
+                                last_transport_id, force_check=True)
+                            if online and sync_text(text, args.host, args.user):
+                                pass  # retried successfully; keep last_hash = digest
+                            else:
+                                # Reset so the same content is retried on the next poll.
+                                last_hash = None
+                        else:
+                            # Reset so the same content is retried on the next poll.
+                            last_hash = None
             if args.once:
                 break
             time.sleep(args.interval)

@@ -23,7 +23,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install -y x11vnc xrdp
 # 注意：必须显式使用容器内绝对路径，切勿写 `~`——若从 Termux 宿主侧执行
 # `proot-distro login ... -- x11vnc -storepasswd ~/.vnc/passwd`，`~` 会被外层
 # Termux Shell 提前展开为 /data/data/com.termux/files/home/.vnc/passwd，容器内依旧为空
-mkdir -p /home/paduser/.vnc
+mkdir -p /home/paduser/.vnc && chmod 700 /home/paduser/.vnc
 x11vnc -storepasswd /home/paduser/.vnc/passwd
 chmod 600 /home/paduser/.vnc/passwd
 
@@ -93,6 +93,9 @@ Test-NetConnection 127.0.0.1 -Port 13389
 - **会话**：默认选中 `Pad KDE Desktop (:0)`
 - **密码**：输入步骤 1 中为 `x11vnc` 设置的密码
 
+> [!NOTE]
+> USB 线闪断、拔插或设备重启会使 ADB `transport_id` 变更并清空上述 `adb forward` 规则，导致 `mstsc` 突然连不上 `127.0.0.1:13389`。用 `watch_clipboard.py` 拉起 RDP 即可自动自愈（检测在线设备并补齐 `8022→8022`、`13389→3389` 转发，详见第 4 节）。
+
 ### 方式 B：同一 Wi-Fi 局域网直连（免插线）
 
 查看 `~/start-rdp.sh` 输出的平板 Wi-Fi IP（以脚本实际输出为准），在 `mstsc` 中直接填写该 IP 地址连接即可。
@@ -123,6 +126,8 @@ python scripts/windows/watch_clipboard.py
 
 启动时弹窗提供一键操作：以 `redirectclipboard:i:0` 配置窗口化拉起 `mstsc`（阻止 RDP 自身占用/回写剪贴板，避免双向覆盖），并每 1 秒零开销监听 Windows 剪贴板变化，检测到新内容即自动经 adb 推送到容器 Klipper。全程无临时文件、零磁盘缓存垃圾，中文与 emoji 均无损同步。
 
+脚本同时内置 **ADB 自愈**：低频跟踪设备 `transport_id`，拉起 `mstsc` 前自动检测在线设备并补齐 `adb forward tcp:8022 tcp:8022` 与 `tcp:13389 tcp:3389`；运行期间检测到 `transport_id` 变更（USB 闪断/拔插/设备重启）或 SSH 失败时自动重建转发并重试同步。可选参数：`--serial <序列号>`（多设备时指定）、`--ssh-port`（默认 `8022`）、`--adb-check-interval`（默认 `5` 秒）、`--no-adb-forward`（纯 Wi-Fi 直连可跳过 ADB 转发自愈）。
+
 ## 5. 常见问题排查：`mstsc` 弹窗 `VNC password failed`
 
 **现象**：`mstsc` 连接 `127.0.0.1:13389` 后弹出 `Connection Log` 窗口，依次显示：
@@ -137,11 +142,13 @@ Error connecting to user session
 **根因**：查看 `/tmp/x11vnc.log` 可见 `Couldn't read password file: /home/paduser/.vnc/passwd`，即 `x11vnc` 的 `-rfbauth` 密码文件不存在。常见原因有二：
 
 1. 尚未在容器内生成 `/home/paduser/.vnc/passwd`；
-2. 在 Termux 宿主侧执行 `proot-distro login debian --user paduser -- x11vnc -storepasswd ~/.vnc/passwd` 时，`~/.vnc/passwd` 被**外层 Termux Shell 提前展开**为 `/data/data/com.termux/files/home/.vnc/passwd`，容器内 `/home/paduser/.vnc/` 依然为空。
+2. 在 Termux 宿主侧执行 `proot-distro login debian --user paduser -- x11vnc -storepasswd ~/.vnc/passwd` 时，`~/.vnc/passwd` 被**外层 Termux Shell 提前展开**为 `/data/data/com.termux/files/home/.vnc/passwd`，容器内 `/home/paduser/.vnc/` 依然为空；
+3. 容器内根本不存在 `/home/paduser/.vnc` 目录——`x11vnc -storepasswd` **不会自动创建目录**，密码文件写入静默失败。
 
-**修复**：必须显式指定容器内绝对路径（切勿在外层使用 `~`）：
+**修复**：先建目录，再显式指定容器内绝对路径（切勿在外层使用 `~`）：
 
 ```bash
+mkdir -p /home/paduser/.vnc && chmod 700 /home/paduser/.vnc
 proot-distro login debian --user paduser -- x11vnc -storepasswd /home/paduser/.vnc/passwd
 ```
 
@@ -151,7 +158,7 @@ proot-distro login debian --user paduser -- x11vnc -storepasswd /home/paduser/.v
 ls -la /home/paduser/.vnc/passwd   # 约占 8 字节
 ```
 
-无需重启 `xrdp`，直接重新用 `mstsc` 连接并输入同一密码即可秒进桌面。
+重新执行 `bash ~/start-rdp.sh` 后，再用 `mstsc` 连接并输入同一密码即可秒进桌面。
 
 ## 6. 为什么 RDP 无声、手机喇叭有声
 
