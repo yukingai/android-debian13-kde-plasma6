@@ -64,7 +64,7 @@ The `-noshm` capture path does not depend on shared-memory segments, so rotating
 ## 2. Start and Stop from Termux Scripts
 
 > [!IMPORTANT]
-> `proot-distro login` carries `--kill-on-exit` semantics by default: background processes spawned inside the container with `-bg` or `&` are terminated when the login session exits. **Long-lived processes must be kept alive from the Termux host side via `setsid nohup proot-distro login ... -- exec ...`**, with `--bind "$PREFIX/tmp/.X11-unix:/tmp/.X11-unix"` so that `x11vnc` can reach Termux-X11's `:0` socket.
+> `proot-distro login` carries `--kill-on-exit` semantics by default: background processes spawned inside the container with `-bg` or `&` are terminated when the login session exits. **Long-lived processes must be kept alive from the Termux host side via `setsid nohup proot-distro login ... -- exec ...`**, with `--bind "$TMPDIR:/tmp"` (`TMPDIR=$HOME/.kde-tmp`, the dedicated runtime directory replacing `--shared-tmp`, fully immune to Termux cold starts asynchronously wiping `$PREFIX/tmp`) so that `x11vnc` can reach Termux-X11's `:0` socket.
 
 Copy the repo's [`scripts/termux/start-rdp.sh`](../../scripts/termux/start-rdp.sh) and [`scripts/termux/stop-rdp.sh`](../../scripts/termux/stop-rdp.sh) to your Termux home directory:
 
@@ -128,6 +128,8 @@ python scripts/windows/watch_clipboard.py
 A dialog on startup offers one-click actions: launching `mstsc` windowed with `redirectclipboard:i:0` (blocking RDP itself from seizing/writing back the clipboard and preventing bidirectional overwrites), and listening for Windows clipboard changes every 1 second with zero overhead; any new content is automatically pushed via adb to the container's Klipper. No temp files and no disk cache litter throughout; both Chinese text and emoji sync losslessly.
 
 The script also has built-in **ADB self-healing**: it tracks the device's `transport_id` at low frequency, and before launching `mstsc` it detects online devices and restores `adb forward tcp:8022 tcp:8022` and `tcp:13389 tcp:3389`; while running, a detected `transport_id` change (USB blip, unplug/replug, device reboot) or SSH failure automatically rebuilds the forwards and retries the sync. Optional flags: `--serial <serial>` (pick a device when several are attached), `--ssh-port` (default `8022`), `--adb-check-interval` (default `5` seconds), and `--no-adb-forward` (skip ADB forward self-healing for pure Wi-Fi direct connections).
+
+When launching the container, the script **automatically prefers mounting the dedicated runtime directory `$HOME/.kde-tmp:/tmp`** (with `--shared-tmp` kept as a fallback), and injects `LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8` to silence the Qt `Detected locale "C"` warning; a built-in **10-second backoff** on sync failures prevents log spam.
 
 ## 5. Troubleshooting: `mstsc` Shows `VNC password failed`
 

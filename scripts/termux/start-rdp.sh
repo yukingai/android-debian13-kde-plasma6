@@ -1,7 +1,8 @@
 #!/data/data/com.termux/files/usr/bin/bash
 set -euo pipefail
 export PREFIX="${PREFIX:-/data/data/com.termux/files/usr}"
-export TMPDIR="${TMPDIR:-$PREFIX/tmp}"
+# Use $HOME/.kde-tmp instead of $PREFIX/tmp, which Termux cold-start wipes asynchronously.
+export TMPDIR="$HOME/.kde-tmp"
 mkdir -p "$TMPDIR"
 pgrep -x sshd >/dev/null 2>&1 || sshd 2>/dev/null || true
 
@@ -14,10 +15,10 @@ pkill -9 -f "[x]rdp" 2>/dev/null || true
 sleep 0.5
 
 # Launch x11vnc bound to existing Termux-X11 :0 desktop (localhost:5900 only)
-setsid nohup proot-distro login debian --shared-tmp --bind "$PREFIX/tmp/.X11-unix:/tmp/.X11-unix" -- exec env LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 /usr/bin/x11vnc -display :0 -localhost -rfbport 5900 -rfbauth /home/paduser/.vnc/passwd -forever -shared -noxdamage -noshm -xrandr resize -o /tmp/x11vnc.log > /dev/null 2>&1 < /dev/null &
+setsid nohup proot-distro login debian --bind "$TMPDIR:/tmp" -- exec env LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 /usr/bin/x11vnc -display :0 -localhost -rfbport 5900 -rfbauth /home/paduser/.vnc/passwd -forever -shared -noxdamage -noshm -xrandr resize -o /tmp/x11vnc.log > /dev/null 2>&1 < /dev/null &
 
 # Launch xrdp forwarding RDP :3389 to localhost:5900 (bypasses proot PAM limits)
-setsid nohup proot-distro login debian --shared-tmp -- exec env LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 /usr/sbin/xrdp --nodaemon > "$TMPDIR/xrdp-start.log" 2>&1 < /dev/null &
+setsid nohup proot-distro login debian --bind "$TMPDIR:/tmp" -- exec env LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 /usr/sbin/xrdp --nodaemon > "$TMPDIR/xrdp-start.log" 2>&1 < /dev/null &
 
 sleep 2
 WLAN_IP=$(ip -4 addr show wlan0 2>/dev/null | awk '/inet / {print $2}' | cut -d/ -f1 | head -n1 || true)

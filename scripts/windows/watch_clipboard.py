@@ -126,9 +126,12 @@ def launch_mstsc(rdp_file: Path) -> None:
 def sync_text(text: str, host: str, user: str) -> bool:
     """Base64 the text and pipe it to set-kde-clipboard over SSH."""
     b64 = base64.b64encode(text.encode("utf-8"))
+    # Prefer binding $HOME/.kde-tmp over /tmp (immune to Termux wiping $PREFIX/tmp);
+    # fall back to --shared-tmp when the dedicated directory does not exist yet.
     remote = (
-        f"proot-distro login debian --user {user} --shared-tmp -- "
-        "bash -c 'base64 -d | /usr/local/bin/set-kde-clipboard'"
+        'M="--shared-tmp"; [ -d "$HOME/.kde-tmp" ] && M="--bind $HOME/.kde-tmp:/tmp"; '
+        f'proot-distro login debian --user {user} $M -- '
+        "env LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8 bash -c 'base64 -d | /usr/local/bin/set-kde-clipboard'"
     )
     try:
         proc = subprocess.run(
@@ -357,6 +360,9 @@ def main() -> int:
                   f"redirection disabled ({rdp_file.name})", flush=True)
 
         last_hash: str | None = None
+        failed_digest: str | None = None
+        failed_at = 0.0
+        SYNC_RETRY_BACKOFF = 10.0
         print(f"[{time.strftime('%H:%M:%S')}] Watching clipboard every "
               f"{args.interval:g}s -> {args.user}@{args.host} (Ctrl+C to quit)", flush=True)
         while True:
@@ -368,22 +374,41 @@ def main() -> int:
             if text:
                 digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
                 if digest != last_hash:
-                    last_hash = digest
-                    if not sync_text(text, args.host, args.user):
-                        if adb_enabled:
-                            # SSH failure often means forwards died with a USB
-                            # reconnect; force a check and retry once.
-                            last_transport_id, online = ensure_adb_forwards(
-                                args.serial, args.ssh_port, rdp_local_port,
-                                last_transport_id, force_check=True)
-                            if online and sync_text(text, args.host, args.user):
-                                pass  # retried successfully; keep last_hash = digest
+                    if digest == failed_digest and (time.monotonic() - failed_at) < SYNC_RETRY_BACKOFF:
+                        # Same content failed recently; back off instead of
+                        # spamming SSH every poll while the desktop is down.
+                        pass
+                    else:
+                        if digest != failed_digest:
+                            # Clipboard content changed: sync immediately and
+                            # clear any pending backoff state.
+                            failed_digest = None
+                        last_hash = digest
+                        if not sync_text(text, args.host, args.user):
+                            if adb_enabled:
+                                # SSH failure often means forwards died with a USB
+                                # reconnect; force a check and retry once.
+                                last_transport_id, online = ensure_adb_forwards(
+                                    args.serial, args.ssh_port, rdp_local_port,
+                                    last_transport_id, force_check=True)
+                                if online and sync_text(text, args.host, args.user):
+                                    failed_digest = None
+                                else:
+                                    failed_digest = digest
+                                    failed_at = time.monotonic()
+                                    last_hash = None
+                                    print(f"{ts()} Sync failed; backing off "
+                                          f"{SYNC_RETRY_BACKOFF:g}s before retrying "
+                                          f"the same content", file=sys.stderr, flush=True)
                             else:
-                                # Reset so the same content is retried on the next poll.
+                                failed_digest = digest
+                                failed_at = time.monotonic()
                                 last_hash = None
+                                print(f"{ts()} Sync failed; backing off "
+                                      f"{SYNC_RETRY_BACKOFF:g}s before retrying "
+                                      f"the same content", file=sys.stderr, flush=True)
                         else:
-                            # Reset so the same content is retried on the next poll.
-                            last_hash = None
+                            failed_digest = None
             if args.once:
                 break
             time.sleep(args.interval)

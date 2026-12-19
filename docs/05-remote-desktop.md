@@ -63,7 +63,7 @@ x11vnc -display :0 -rfbport 5900 -localhost -noshm -xrandr resize \
 ## 2. 使用 Termux 启停脚本
 
 > [!IMPORTANT]
-> `proot-distro login` 默认带有 `--kill-on-exit` 语义：在容器内部使用 `-bg` 或 `&` 拉起的后台进程会随登录会话退出被一并终止。**必须由 Termux 宿主侧通过 `setsid nohup proot-distro login ... -- exec ...` 保持长驻进程存活**，并显式绑定 `--bind "$PREFIX/tmp/.X11-unix:/tmp/.X11-unix"` 让 `x11vnc` 访问到 Termux-X11 的 `:0` 套接字。
+> `proot-distro login` 默认带有 `--kill-on-exit` 语义：在容器内部使用 `-bg` 或 `&` 拉起的后台进程会随登录会话退出被一并终止。**必须由 Termux 宿主侧通过 `setsid nohup proot-distro login ... -- exec ...` 保持长驻进程存活**，并显式绑定 `--bind "$TMPDIR:/tmp"`（`TMPDIR=$HOME/.kde-tmp` 独立运行时目录，替代 `--shared-tmp`，彻底免疫 Termux 冷启动异步清空 `$PREFIX/tmp`）让 `x11vnc` 访问到 Termux-X11 的 `:0` 套接字。
 
 将仓库中的 [`scripts/termux/start-rdp.sh`](../scripts/termux/start-rdp.sh) 与 [`scripts/termux/stop-rdp.sh`](../scripts/termux/stop-rdp.sh) 复制到 Termux 家目录：
 
@@ -127,6 +127,8 @@ python scripts/windows/watch_clipboard.py
 启动时弹窗提供一键操作：以 `redirectclipboard:i:0` 配置窗口化拉起 `mstsc`（阻止 RDP 自身占用/回写剪贴板，避免双向覆盖），并每 1 秒零开销监听 Windows 剪贴板变化，检测到新内容即自动经 adb 推送到容器 Klipper。全程无临时文件、零磁盘缓存垃圾，中文与 emoji 均无损同步。
 
 脚本同时内置 **ADB 自愈**：低频跟踪设备 `transport_id`，拉起 `mstsc` 前自动检测在线设备并补齐 `adb forward tcp:8022 tcp:8022` 与 `tcp:13389 tcp:3389`；运行期间检测到 `transport_id` 变更（USB 闪断/拔插/设备重启）或 SSH 失败时自动重建转发并重试同步。可选参数：`--serial <序列号>`（多设备时指定）、`--ssh-port`（默认 `8022`）、`--adb-check-interval`（默认 `5` 秒）、`--no-adb-forward`（纯 Wi-Fi 直连可跳过 ADB 转发自愈）。
+
+拉起容器时脚本会**自动优先挂载独立运行时目录 `$HOME/.kde-tmp:/tmp`**（向下兼容 `--shared-tmp`），并注入 `LANG=zh_CN.UTF-8 LC_ALL=zh_CN.UTF-8` 消除 Qt `Detected locale "C"` 警告；同步失败时内置 **10 秒退避**防刷屏。
 
 ## 5. 常见问题排查：`mstsc` 弹窗 `VNC password failed`
 
